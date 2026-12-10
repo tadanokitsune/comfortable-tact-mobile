@@ -10,7 +10,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="52dp"
-        android:background="#005B3F"
+        android:background="#002C76"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="8dp"
@@ -52,7 +52,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text=""
-                android:textColor="#D1FAE5"
+                android:textColor="#DBEAFE"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -82,16 +82,16 @@
             android:textStyle="bold" />
 
         <Button
-            android:id="@+id/btnSave"
+            android:id="@+id/btnMore"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:minWidth="48dp"
+            android:minWidth="42dp"
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
-            android:text="保存"
+            android:text="⋯"
             android:textColor="#FFFFFF"
-            android:textSize="12sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
     </LinearLayout>
 

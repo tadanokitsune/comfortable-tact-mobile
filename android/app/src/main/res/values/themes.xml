@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.ComfortableTact" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#005B3F</item>
-        <item name="colorPrimaryDark">#00402C</item>
-        <item name="android:statusBarColor">#005B3F</item>
+        <item name="colorPrimary">#002C76</item>
+        <item name="colorPrimaryDark">#001F54</item>
+        <item name="android:statusBarColor">#002C76</item>
     </style>
 </resources>

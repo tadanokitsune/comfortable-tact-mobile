@@ -329,13 +329,13 @@ class MainActivity : AppCompatActivity() {
               <meta name="viewport" content="width=device-width, initial-scale=1.0" />
               <title>オフライン資料</title>
               <style>
-                :root { --bg:#f3f4f6; --card:#ffffff; --text:#111827; --muted:#6b7280; --border:#e5e7eb; --primary:#005b3f; }
+                :root { --bg:#f3f4f6; --card:#ffffff; --text:#111827; --muted:#6b7280; --border:#e5e7eb; --primary:#002c76; }
                 @media (prefers-color-scheme: dark) {
-                  :root { --bg:#111827; --card:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --border:#374151; --primary:#10b981; }
+                  :root { --bg:#111827; --card:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --border:#374151; --primary:#3b82f6; }
                 }
                 * { box-sizing: border-box; }
                 body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans JP", sans-serif; background:var(--bg); color:var(--text); }
-                header { background:#005b3f; color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0; z-index:10; }
+                header { background:#002c76; color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0; z-index:10; }
                 header h1 { margin:0; font-size:16px; font-weight:800; }
                 .retry-btn { border:none; border-radius:8px; padding:8px 12px; background:rgba(255,255,255,0.2); color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
                 main { padding:14px 14px 28px; }

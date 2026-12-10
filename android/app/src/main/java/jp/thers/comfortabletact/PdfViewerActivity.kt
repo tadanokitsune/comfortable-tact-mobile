@@ -3,6 +3,7 @@ package jp.thers.comfortabletact
 import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -22,9 +23,11 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
@@ -54,7 +57,7 @@ class PdfViewerActivity : AppCompatActivity() {
     private lateinit var tvPageInfo: TextView
     private lateinit var btnFavorite: Button
     private lateinit var btnZoom: Button
-    private lateinit var btnSave: Button
+    private lateinit var btnMore: Button
     private lateinit var zoomContainer: ZoomablePdfContainer
     private lateinit var rvPages: RecyclerView
     private lateinit var loadingLayout: LinearLayout
@@ -90,7 +93,7 @@ class PdfViewerActivity : AppCompatActivity() {
         tvPageInfo = findViewById(R.id.tvPageInfo)
         btnFavorite = findViewById(R.id.btnFavorite)
         btnZoom = findViewById(R.id.btnZoom)
-        btnSave = findViewById(R.id.btnSave)
+        btnMore = findViewById(R.id.btnMore)
         zoomContainer = findViewById(R.id.zoomContainer)
         rvPages = findViewById(R.id.rvPages)
         loadingLayout = findViewById(R.id.loadingLayout)
@@ -113,7 +116,7 @@ class PdfViewerActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnBack).setOnClickListener { finish() }
         btnFavorite.setOnClickListener { toggleFavorite() }
         btnZoom.setOnClickListener { cycleZoom() }
-        btnSave.setOnClickListener { savePdfToDownloads() }
+        btnMore.setOnClickListener { showMoreMenu(it) }
 
         val layoutManager = LinearLayoutManager(this)
         rvPages.layoutManager = layoutManager
@@ -282,6 +285,74 @@ class PdfViewerActivity : AppCompatActivity() {
             }
         }
         return false
+    }
+
+    private fun showMoreMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, 1, 0, "ダウンロード")
+        popup.menu.add(0, 2, 1, "共有")
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> {
+                    savePdfToDownloads()
+                    true
+                }
+                2 -> {
+                    sharePdf()
+                    true
+                }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
+    private fun sharePdf() {
+        val sourceFile = pdfFile
+        if (sourceFile == null || !sourceFile.exists()) {
+            Toast.makeText(this, "読み込み完了後に共有できます", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val cleanName = fileName
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .trim()
+            .ifEmpty { "document.pdf" }
+        val safeName = if (cleanName.endsWith(".pdf", ignoreCase = true)) cleanName else "$cleanName.pdf"
+
+        ioExecutor.execute {
+            try {
+                val shareDir = File(cacheDir, "pdf_share").apply { mkdirs() }
+                shareDir.listFiles()?.forEach { it.delete() }
+                val shareFile = File(shareDir, safeName)
+                sourceFile.copyTo(shareFile, overwrite = true)
+
+                val contentUri = FileProvider.getUriForFile(
+                    this,
+                    "${packageName}.fileprovider",
+                    shareFile
+                )
+
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, contentUri)
+                    putExtra(Intent.EXTRA_SUBJECT, safeName)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+
+                runOnUiThread {
+                    try {
+                        startActivity(Intent.createChooser(shareIntent, "PDF を共有"))
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "共有できるアプリが見つかりませんでした", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "共有の準備に失敗しました", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun savePdfToDownloads() {
