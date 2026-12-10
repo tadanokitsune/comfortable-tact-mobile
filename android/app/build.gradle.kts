@@ -11,8 +11,8 @@ android {
         applicationId = "jp.thers.comfortabletact"
         minSdk = 24
         targetSdk = 35
-        versionCode = 27
-        versionName = "1.0.4"
+        versionCode = 28
+        versionName = "1.0.5"
     }
 
     signingConfigs {
