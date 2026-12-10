@@ -69,19 +69,6 @@
             android:textSize="18sp" />
 
         <Button
-            android:id="@+id/btnZoom"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:minWidth="52dp"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:text="100%"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <Button
             android:id="@+id/btnMore"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
@@ -101,19 +88,10 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <jp.thers.comfortabletact.ZoomablePdfContainer
-            android:id="@+id/zoomContainer"
+        <WebView
+            android:id="@+id/pdfWebView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvPages"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="16dp" />
-        </jp.thers.comfortabletact.ZoomablePdfContainer>
+            android:layout_height="match_parent" />
 
         <LinearLayout
             android:id="@+id/loadingLayout"

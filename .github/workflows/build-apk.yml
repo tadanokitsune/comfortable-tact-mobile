@@ -24,6 +24,16 @@ jobs:
       - name: 共通コアから Userscript と Android アセットを生成
         run: python scripts/build.py
 
+      - name: PDF.js (手書き注釈対応エンジン) を Android アセットに同梱
+        run: |
+          mkdir -p android/app/src/main/assets/pdfjs
+          curl -sSL https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-3.11.174.tgz -o pdfjs.tgz
+          tar -xzf pdfjs.tgz package/build/pdf.min.js package/build/pdf.worker.min.js package/cmaps
+          cp package/build/pdf.min.js android/app/src/main/assets/pdfjs/pdf.min.js
+          cp package/build/pdf.worker.min.js android/app/src/main/assets/pdfjs/pdf.worker.min.js
+          cp -r package/cmaps android/app/src/main/assets/pdfjs/cmaps
+          rm -rf pdfjs.tgz package
+
       - name: JDK 17 をセットアップ
         uses: actions/setup-java@v4
         with:

@@ -11,6 +11,7 @@ android/.idea/
 *.pfx
 keystore_secret.txt
 release_files/
+android/app/src/main/assets/pdfjs/
 
 # OS / Editor
 .DS_Store

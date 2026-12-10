@@ -1,47 +1,44 @@
 package jp.thers.comfortabletact
 
+import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
-import android.util.LruCache
-import android.view.GestureDetector
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import androidx.webkit.WebViewAssetLoader
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
 /**
- * アプリ内 PDF ビューア
+ * アプリ内 PDF ビューア（PDF.js オフライン同梱版）
  *
- * 端末の「ダウンロード」フォルダを汚さず、一時キャッシュに PDF を取得して
- * Android 標準の PdfRenderer で高解像度レンダリング・縦スクロール閲覧できます。
- * 必要な資料だけ右上の「保存」ボタンからダウンロードフォルダへ保存できます。
+ * - 手書き注釈（Ink）・蛍光ペン・コメント等の PDF 注釈を完全描画
+ * - 端末の「ダウンロード」フォルダを汚さず一時キャッシュまたはオフライン保存ファイルを表示
+ * - WebView ネイティブの 2 本指ピンチズーム＆慣性スクロールに対応
+ * - 「☆/★」でお気に入りオフライン保存、「⋯」からダウンロード／共有が可能
  */
 class PdfViewerActivity : AppCompatActivity() {
 
@@ -56,25 +53,15 @@ class PdfViewerActivity : AppCompatActivity() {
     private lateinit var tvFileName: TextView
     private lateinit var tvPageInfo: TextView
     private lateinit var btnFavorite: Button
-    private lateinit var btnZoom: Button
     private lateinit var btnMore: Button
-    private lateinit var zoomContainer: ZoomablePdfContainer
-    private lateinit var rvPages: RecyclerView
+    private lateinit var pdfWebView: WebView
     private lateinit var loadingLayout: LinearLayout
     private lateinit var tvLoadingStatus: TextView
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
-    private val renderExecutor = Executors.newSingleThreadExecutor()
-    private val rendererLock = Any()
 
     private var pdfFile: File? = null
     private var isTemporaryFile: Boolean = true
-    private var fileDescriptor: ParcelFileDescriptor? = null
-    private var pdfRenderer: PdfRenderer? = null
-    private var pageAdapter: PdfPageAdapter? = null
-
-    private val zoomSteps = floatArrayOf(1.0f, 1.5f, 2.2f)
-    private var zoomIndex = 0
     private var pdfUrl: String = ""
     private var localFilePath: String = ""
     private var folderName: String = FavoritePdfStore.DEFAULT_FOLDER
@@ -82,9 +69,7 @@ class PdfViewerActivity : AppCompatActivity() {
     private var userAgent: String = ""
     private var currentFavoriteId: String? = null
 
-    // ページ描画結果のメモリキャッシュ（最大 8 ページ分）
-    private val bitmapCache = object : LruCache<Int, Bitmap>(8) {}
-
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_pdf_viewer)
@@ -92,16 +77,10 @@ class PdfViewerActivity : AppCompatActivity() {
         tvFileName = findViewById(R.id.tvFileName)
         tvPageInfo = findViewById(R.id.tvPageInfo)
         btnFavorite = findViewById(R.id.btnFavorite)
-        btnZoom = findViewById(R.id.btnZoom)
         btnMore = findViewById(R.id.btnMore)
-        zoomContainer = findViewById(R.id.zoomContainer)
-        rvPages = findViewById(R.id.rvPages)
+        pdfWebView = findViewById(R.id.pdfWebView)
         loadingLayout = findViewById(R.id.loadingLayout)
         tvLoadingStatus = findViewById(R.id.tvLoadingStatus)
-
-        zoomContainer.onZoomChanged = { scale ->
-            btnZoom.text = "${(scale * 100).toInt()}%"
-        }
 
         pdfUrl = intent.getStringExtra(EXTRA_PDF_URL) ?: ""
         localFilePath = intent.getStringExtra(EXTRA_LOCAL_FILE_PATH) ?: ""
@@ -115,16 +94,9 @@ class PdfViewerActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnBack).setOnClickListener { finish() }
         btnFavorite.setOnClickListener { toggleFavorite() }
-        btnZoom.setOnClickListener { cycleZoom() }
         btnMore.setOnClickListener { showMoreMenu(it) }
 
-        val layoutManager = LinearLayoutManager(this)
-        rvPages.layoutManager = layoutManager
-        rvPages.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                updateCurrentPageIndicator(layoutManager)
-            }
-        })
+        setupPdfWebView()
 
         if (pdfUrl.isBlank() && localFilePath.isBlank()) {
             Toast.makeText(this, "PDF が見つかりませんでした", Toast.LENGTH_SHORT).show()
@@ -133,6 +105,48 @@ class PdfViewerActivity : AppCompatActivity() {
         }
 
         fetchAndOpenPdf()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupPdfWebView() {
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        val settings = pdfWebView.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.builtInZoomControls = true
+        settings.displayZoomControls = false
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+
+        pdfWebView.addJavascriptInterface(PdfViewerBridge(), "PdfViewerBridge")
+
+        pdfWebView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val uri = request?.url ?: return null
+                // 現在開いているローカル PDF ファイルを直接配信（完全オフライン対応）
+                if (uri.host == "appassets.androidplatform.net" && uri.path == "/current.pdf") {
+                    val file = pdfFile
+                    if (file != null && file.exists()) {
+                        return try {
+                            WebResourceResponse(
+                                "application/pdf",
+                                null,
+                                FileInputStream(file)
+                            )
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+                return assetLoader.shouldInterceptRequest(uri)
+            }
+        }
     }
 
     private fun refreshFavoriteButtonState() {
@@ -173,30 +187,11 @@ class PdfViewerActivity : AppCompatActivity() {
         }
     }
 
-    private fun cycleZoom() {
-        val current = zoomContainer.currentScale
-        val next = when {
-            current < 1.3f -> 1.6f
-            current < 2.1f -> 2.4f
-            else -> 1.0f
-        }
-        zoomContainer.setZoom(next)
-    }
-
-    private fun updateCurrentPageIndicator(layoutManager: LinearLayoutManager) {
-        val total = pdfRenderer?.pageCount ?: 0
-        if (total <= 0) return
-        val firstVisible = layoutManager.findFirstVisibleItemPosition()
-        val current = if (firstVisible >= 0) firstVisible + 1 else 1
-        tvPageInfo.text = "$current / $total ページ"
-    }
-
     private fun fetchAndOpenPdf() {
         ioExecutor.execute {
             try {
                 val targetFile: File
                 if (localFilePath.isNotBlank() && File(localFilePath).exists()) {
-                    // お気に入り保存済みのローカルファイルならオフラインで即開く
                     targetFile = File(localFilePath)
                     isTemporaryFile = false
                 } else {
@@ -219,26 +214,13 @@ class PdfViewerActivity : AppCompatActivity() {
                     isTemporaryFile = true
                 }
 
-                val pfd = ParcelFileDescriptor.open(targetFile, ParcelFileDescriptor.MODE_READ_ONLY)
-                val renderer = PdfRenderer(pfd)
-
-                synchronized(rendererLock) {
-                    pdfFile = targetFile
-                    fileDescriptor = pfd
-                    pdfRenderer = renderer
-                }
-
-                val totalPages = renderer.pageCount
+                pdfFile = targetFile
                 runOnUiThread {
-                    loadingLayout.visibility = View.GONE
-                    tvPageInfo.text = "1 / $totalPages ページ"
-                    val adapter = PdfPageAdapter(totalPages, zoomSteps[zoomIndex])
-                    pageAdapter = adapter
-                    rvPages.adapter = adapter
+                    pdfWebView.loadUrl("https://appassets.androidplatform.net/assets/pdf_viewer.html")
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 runOnUiThread {
-                    tvLoadingStatus.text = "PDF を開けませんでした（形式エラーまたは通信失敗）"
+                    tvLoadingStatus.text = "PDF を開けませんでした"
                     Toast.makeText(this, "PDF を開けませんでした", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -358,7 +340,7 @@ class PdfViewerActivity : AppCompatActivity() {
     private fun savePdfToDownloads() {
         val sourceFile = pdfFile
         if (sourceFile == null || !sourceFile.exists()) {
-            Toast.makeText(this, "読み込み完了後に保存できます", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "読み込み完了後にダウンロードできます", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -388,7 +370,7 @@ class PdfViewerActivity : AppCompatActivity() {
                     }
                 } catch (_: Exception) {
                     runOnUiThread {
-                        Toast.makeText(this, "保存に失敗しました", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "ダウンロードに失敗しました", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -405,7 +387,7 @@ class PdfViewerActivity : AppCompatActivity() {
                 dm.enqueue(request)
                 Toast.makeText(this, "ダウンロードを開始しました: $safeName", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
-                Toast.makeText(this, "保存に失敗しました", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "ダウンロードに失敗しました", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -413,106 +395,34 @@ class PdfViewerActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         ioExecutor.shutdownNow()
-        renderExecutor.shutdownNow()
-        synchronized(rendererLock) {
-            try {
-                pdfRenderer?.close()
-            } catch (_: Exception) {
-            }
-            try {
-                fileDescriptor?.close()
-            } catch (_: Exception) {
-            }
-            pdfRenderer = null
-            fileDescriptor = null
-            if (isTemporaryFile) {
-                pdfFile?.delete()
-            }
+        pdfWebView.destroy()
+        if (isTemporaryFile) {
+            pdfFile?.delete()
         }
     }
 
-    private inner class PdfPageAdapter(
-        private val pageCount: Int,
-        private var zoomScale: Float
-    ) : RecyclerView.Adapter<PdfPageAdapter.PageViewHolder>() {
-
-        private val screenWidthPx: Int = resources.displayMetrics.widthPixels
-
-        fun updateZoom(newScale: Float) {
-            zoomScale = newScale
-            notifyDataSetChanged()
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PageViewHolder {
-            val container = FrameLayout(parent.context).apply {
-                setPadding(12, 6, 12, 6)
-            }
-            val imageView = ImageView(parent.context).apply {
-                adjustViewBounds = true
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setBackgroundColor(Color.WHITE)
-                elevation = 4f
-            }
-            container.addView(
-                imageView,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-            return PageViewHolder(container, imageView)
-        }
-
-        override fun getItemCount(): Int = pageCount
-
-        override fun onBindViewHolder(holder: PageViewHolder, position: Int) {
-            holder.boundPosition = position
-
-            val cached = bitmapCache.get(position)
-            if (cached != null && !cached.isRecycled) {
-                holder.imageView.setImageBitmap(cached)
-                return
-            }
-
-            holder.imageView.setImageDrawable(null)
-            renderExecutor.execute {
-                val bmp = renderPageBitmap(position) ?: return@execute
-                bitmapCache.put(position, bmp)
-                runOnUiThread {
-                    if (holder.boundPosition == position) {
-                        holder.imageView.setImageBitmap(bmp)
-                    }
-                }
+    inner class PdfViewerBridge {
+        @JavascriptInterface
+        fun onLoaded(totalPages: Int) {
+            runOnUiThread {
+                loadingLayout.visibility = View.GONE
+                tvPageInfo.text = "1 / $totalPages ページ"
             }
         }
 
-        private fun renderPageBitmap(pageIndex: Int): Bitmap? {
-            synchronized(rendererLock) {
-                val renderer = pdfRenderer ?: return null
-                if (pageIndex < 0 || pageIndex >= renderer.pageCount) return null
-                return try {
-                    renderer.openPage(pageIndex).use { page ->
-                        // ピンチ拡大しても文字がくっきり読めるよう画面幅の 2.0 倍（最大 2000px）で描画
-                        val renderWidth = (screenWidthPx * 2.0f).toInt().coerceIn(720, 2000)
-                        val renderHeight = (renderWidth.toFloat() * page.height / page.width)
-                            .toInt()
-                            .coerceAtLeast(100)
-                        val bitmap = Bitmap.createBitmap(renderWidth, renderHeight, Bitmap.Config.ARGB_8888)
-                        bitmap.eraseColor(Color.WHITE)
-                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        bitmap
-                    }
-                } catch (_: Exception) {
-                    null
-                }
+        @JavascriptInterface
+        fun onPageChanged(current: Int, total: Int) {
+            runOnUiThread {
+                tvPageInfo.text = "$current / $total ページ"
             }
         }
 
-        inner class PageViewHolder(
-            container: View,
-            val imageView: ImageView
-        ) : RecyclerView.ViewHolder(container) {
-            var boundPosition: Int = -1
+        @JavascriptInterface
+        fun onLoadError(message: String) {
+            runOnUiThread {
+                loadingLayout.visibility = View.GONE
+                Toast.makeText(this@PdfViewerActivity, message, Toast.LENGTH_LONG).show()
+            }
         }
     }
 }

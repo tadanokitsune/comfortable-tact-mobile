@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <title>PDF Viewer</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #e5e7eb;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans JP", sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #1f2937; }
+    }
+    #pages {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 8px 24px;
+    }
+    .page-wrap {
+      position: relative;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+      overflow: hidden;
+    }
+    .page-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .page-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #9ca3af;
+      font-size: 12px;
+    }
+    #error-box {
+      display: none;
+      margin: 32px 16px;
+      padding: 16px;
+      border-radius: 12px;
+      background: #ffffff;
+      color: #b91c1c;
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="error-box"></div>
+  <div id="pages"></div>
+
+  <script src="https://appassets.androidplatform.net/assets/pdfjs/pdf.min.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const PDF_URL = "https://appassets.androidplatform.net/current.pdf";
+      const WORKER_URL = "https://appassets.androidplatform.net/assets/pdfjs/pdf.worker.min.js";
+      const CMAP_URL = "https://appassets.androidplatform.net/assets/pdfjs/cmaps/";
+
+      if (!window.pdfjsLib) {
+        showError("PDF 描画エンジンの読み込みに失敗しました。");
+        return;
+      }
+
+      pdfjsLib.GlobalWorkerOptions.workerSrc = WORKER_URL;
+
+      const pagesContainer = document.getElementById("pages");
+      const renderedSet = new Set();
+      const renderingSet = new Set();
+      let pdfDoc = null;
+      let totalPages = 0;
+
+      function showError(msg) {
+        const box = document.getElementById("error-box");
+        box.textContent = msg;
+        box.style.display = "block";
+        if (window.PdfViewerBridge && typeof window.PdfViewerBridge.onLoadError === "function") {
+          window.PdfViewerBridge.onLoadError(msg);
+        }
+      }
+
+      function notifyPage(current, total) {
+        if (window.PdfViewerBridge && typeof window.PdfViewerBridge.onPageChanged === "function") {
+          window.PdfViewerBridge.onPageChanged(current, total);
+        }
+      }
+
+      // Appearance Stream (/AP) を持たない特殊な Ink（手書き）注釈のフォールバック描画
+      async function drawFallbackInkAnnotations(page, ctx, viewport) {
+        try {
+          const annots = await page.getAnnotations({ intent: "display" });
+          if (!Array.isArray(annots)) return;
+          for (const annot of annots) {
+            if (!annot || annot.subtype !== "Ink" || annot.hasAppearance) continue;
+            const inkLists = annot.inkLists;
+            if (!Array.isArray(inkLists) || inkLists.length === 0) continue;
+
+            ctx.save();
+            const color = Array.isArray(annot.color) && annot.color.length >= 3
+              ? `rgb(${annot.color[0]}, ${annot.color[1]}, ${annot.color[2]})`
+              : "rgb(220, 38, 38)";
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = typeof annot.opacity === "number" ? annot.opacity : 1.0;
+            const borderW = (annot.borderStyle && annot.borderStyle.width) ? annot.borderStyle.width : 2;
+            ctx.lineWidth = Math.max(1.5, borderW * viewport.scale);
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
+            for (const stroke of inkLists) {
+              if (!Array.isArray(stroke) || stroke.length < 2) continue;
+              ctx.beginPath();
+              for (let i = 0; i < stroke.length; i++) {
+                const pt = stroke[i];
+                const [vx, vy] = viewport.convertToViewportPoint(pt.x, pt.y);
+                if (i === 0) ctx.moveTo(vx, vy);
+                else ctx.lineTo(vx, vy);
+              }
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        } catch (_) {
+          // フォールバック描画失敗は無視
+        }
+      }
+
+      async function renderPage(pageNum, wrap) {
+        if (!pdfDoc || renderedSet.has(pageNum) || renderingSet.has(pageNum)) return;
+        renderingSet.add(pageNum);
+
+        try {
+          const page = await pdfDoc.getPage(pageNum);
+          const cssWidth = Math.max(280, window.innerWidth - 16);
+          const baseViewport = page.getViewport({ scale: 1.0 });
+          const displayScale = cssWidth / baseViewport.width;
+          const cssHeight = baseViewport.height * displayScale;
+
+          // ピンチ拡大しても文字・手書き注釈がくっきり読める高解像度倍率
+          const dpr = Math.min(window.devicePixelRatio || 2, 3);
+          const renderScale = displayScale * Math.max(dpr, 2.0);
+          const renderViewport = page.getViewport({ scale: renderScale });
+
+          wrap.style.width = `${cssWidth}px`;
+          wrap.style.height = `${cssHeight}px`;
+
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.floor(renderViewport.width);
+          canvas.height = Math.floor(renderViewport.height);
+          const ctx = canvas.getContext("2d", { alpha: false });
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const annotationMode = pdfjsLib.AnnotationMode
+            ? pdfjsLib.AnnotationMode.ENABLE_FORMS
+            : 2;
+
+          await page.render({
+            canvasContext: ctx,
+            viewport: renderViewport,
+            annotationMode: annotationMode,
+          }).promise;
+
+          await drawFallbackInkAnnotations(page, ctx, renderViewport);
+
+          wrap.innerHTML = "";
+          wrap.appendChild(canvas);
+          renderedSet.add(pageNum);
+        } catch (err) {
+          console.error("Page render error:", pageNum, err);
+        } finally {
+          renderingSet.delete(pageNum);
+        }
+      }
+
+      async function start() {
+        try {
+          const loadingTask = pdfjsLib.getDocument({
+            url: PDF_URL,
+            cMapUrl: CMAP_URL,
+            cMapPacked: true,
+          });
+          pdfDoc = await loadingTask.promise;
+          totalPages = pdfDoc.numPages;
+
+          const firstPage = await pdfDoc.getPage(1);
+          const cssWidth = Math.max(280, window.innerWidth - 16);
+          const firstVp = firstPage.getViewport({ scale: 1.0 });
+          const estHeight = Math.round(firstVp.height * (cssWidth / firstVp.width));
+
+          const wrappers = [];
+          for (let i = 1; i <= totalPages; i++) {
+            const wrap = document.createElement("div");
+            wrap.className = "page-wrap";
+            wrap.setAttribute("data-page", String(i));
+            wrap.style.width = `${cssWidth}px`;
+            wrap.style.height = `${estHeight}px`;
+            wrap.innerHTML = `<div class="page-placeholder">${i} / ${totalPages}</div>`;
+            pagesContainer.appendChild(wrap);
+            wrappers.push(wrap);
+          }
+
+          notifyPage(1, totalPages);
+          if (window.PdfViewerBridge && typeof window.PdfViewerBridge.onLoaded === "function") {
+            window.PdfViewerBridge.onLoaded(totalPages);
+          }
+
+          // 画面付近のページを遅延レンダリング
+          const renderObserver = new IntersectionObserver(
+            (entries) => {
+              entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                  const pNum = parseInt(entry.target.getAttribute("data-page"), 10);
+                  renderPage(pNum, entry.target);
+                }
+              });
+            },
+            { rootMargin: "600px 0px" }
+          );
+
+          // 現在表示中のページ番号を上部に反映
+          const pageObserver = new IntersectionObserver(
+            (entries) => {
+              const visible = entries
+                .filter((e) => e.isIntersecting)
+                .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+              if (visible.length > 0) {
+                const pNum = parseInt(visible[0].target.getAttribute("data-page"), 10);
+                notifyPage(pNum, totalPages);
+              }
+            },
+            { threshold: 0.2 }
+          );
+
+          wrappers.forEach((w) => {
+            renderObserver.observe(w);
+            pageObserver.observe(w);
+          });
+
+          // 先頭2ページは即座に描画開始
+          renderPage(1, wrappers[0]);
+          if (wrappers[1]) renderPage(2, wrappers[1]);
+        } catch (err) {
+          showError("PDF を開けませんでした（破損または非対応形式の可能性があります）");
+        }
+      }
+
+      start();
+    })();
+  </script>
+</body>
+</html>
