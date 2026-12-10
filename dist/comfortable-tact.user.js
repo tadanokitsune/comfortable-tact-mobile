@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Comfortable TACT Mobile
 // @namespace    https://tact.ac.thers.ac.jp/
-// @version      1.0.2
+// @version      1.0.3
 // @description  東海国立大学機構 TACT のモバイル表示向けに、科目一覧の締切色付けと課題・小テスト一覧を追加します。
 // @match        https://tact.ac.thers.ac.jp/*
 // @run-at       document-end

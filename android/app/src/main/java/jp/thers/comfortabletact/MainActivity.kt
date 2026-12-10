@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +29,7 @@ import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -719,29 +722,63 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 val folderName = guessCourseFolderName(url)
                 val ua = webView.settings.userAgentString ?: ""
-                pdfSaveExecutor.execute {
-                    val result = FavoritePdfStore.downloadAndSaveFromUrl(
-                        context = applicationContext,
-                        sourceUrl = url,
-                        fileName = fileName,
-                        folderName = folderName,
-                        userAgent = ua
-                    )
-                    val qUrl = org.json.JSONObject.quote(url)
-                    val qMsg = org.json.JSONObject.quote(result.message)
-                    runOnUiThread {
-                        Toast.makeText(
-                            this@MainActivity,
-                            result.message,
-                            if (result.success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
-                        ).show()
-                        webView.evaluateJavascript(
-                            "window.__CTM_ON_PDF_SAVE_RESULT__ && window.__CTM_ON_PDF_SAVE_RESULT__($qUrl, ${result.success}, $qMsg);",
-                            null
-                        )
-                    }
+                if (isUsingCellularNetwork()) {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("モバイル通信でオフライン保存しますか？")
+                        .setMessage("現在 Wi-Fi に接続されていません。モバイルデータ通信を使って「$fileName」をオフライン保存しますか？")
+                        .setPositiveButton("続行して保存") { _, _ ->
+                            executeDirectPdfSave(url, fileName, folderName, ua)
+                        }
+                        .setNegativeButton("キャンセル") { _, _ ->
+                            notifyPdfSaveResult(url, false, "")
+                        }
+                        .setOnCancelListener {
+                            notifyPdfSaveResult(url, false, "")
+                        }
+                        .show()
+                } else {
+                    executeDirectPdfSave(url, fileName, folderName, ua)
                 }
             }
         }
+    }
+
+    private fun isUsingCellularNetwork(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        val isWifiOrEthernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        val isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+        return isCellular && !isWifiOrEthernet
+    }
+
+    private fun executeDirectPdfSave(url: String, fileName: String, folderName: String, ua: String) {
+        pdfSaveExecutor.execute {
+            val result = FavoritePdfStore.downloadAndSaveFromUrl(
+                context = applicationContext,
+                sourceUrl = url,
+                fileName = fileName,
+                folderName = folderName,
+                userAgent = ua
+            )
+            runOnUiThread {
+                Toast.makeText(
+                    this@MainActivity,
+                    result.message,
+                    if (result.success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+                ).show()
+                notifyPdfSaveResult(url, result.success, result.message)
+            }
+        }
+    }
+
+    private fun notifyPdfSaveResult(url: String, success: Boolean, message: String) {
+        val qUrl = org.json.JSONObject.quote(url)
+        val qMsg = org.json.JSONObject.quote(message)
+        webView.evaluateJavascript(
+            "window.__CTM_ON_PDF_SAVE_RESULT__ && window.__CTM_ON_PDF_SAVE_RESULT__($qUrl, $success, $qMsg);",
+            null
+        )
     }
 }
