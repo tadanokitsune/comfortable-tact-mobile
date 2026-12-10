@@ -23,7 +23,35 @@
     CACHE: "ctm_cache_v3",
     DONE: "ctm_done_v1",
     SETTINGS: "ctm_settings_v1",
+    LAST_SEEN_NEWS: "ctm_last_seen_news_v1",
   };
+
+  // お知らせ一覧（新しい順・最大10件表示）
+  const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.1.0",
+      date: "2026/12/10",
+      title: "PDF ビューア大幅強化＆お知らせ機能を追加しました",
+      items: [
+        "PDF ビューアで手書き注釈（Apple Pencil・GoodNotes 等のインク注釈や蛍光ペン）が正しく表示されるようになりました。",
+        "PDF ビューアの解像度を向上し、2 本指ピンチ拡大時に画面内のページを自動で高精細に再描画するようにしました。",
+        "PDF ビューアおよびオフライン資料画面の上部ヘッダーを TACT に合わせた青色に統一し、☆マークの表示崩れを修正しました。",
+        "PDF ビューア右上の「保存」を「⋯」メニューに変更し、「ダウンロード」と「共有（LINE・別アプリ送信等）」を選べるようにしました。",
+        "モバイルデータ通信中に講義資料一覧の「☆」からオフライン保存しようとした際、続行するか確認するダイアログを追加しました。",
+        "アップデート後に変更点を確認できる「お知らせ」機能を追加しました（課題一覧右上の「📢お知らせ」から過去 10 件までいつでも確認できます）。",
+      ],
+    },
+    {
+      version: "1.0.1",
+      date: "2026/12/05",
+      title: "Comfortable TACT Mobile を公開しました",
+      items: [
+        "科目一覧の締切色分け＆残り時間バッジ、課題・小テスト一覧（提出済み自動判定・ツール直行ジャンプ）を搭載しました。",
+        "締切リマインド通知（カスタム時間設定・バックグラウンド定期同期・通知直前の提出確認）を搭載しました。",
+        "ホーム画面ウィジェット（一覧版・コンパクト版）とオフライン PDF 保存（講義フォルダ分け・一括整理）を搭載しました。",
+      ],
+    },
+  ];
 
   // サーバー負荷を抑えるためのキャッシュ有効時間 (Comfortable Sakai 準拠)
   const CACHE_TTL_MS = {
@@ -128,13 +156,14 @@
   }
 
   function applyTheme() {
-    const sheet = document.getElementById("ctm-sheet");
-    if (!sheet) return;
     const mode = state.notifySettings.themeMode || "auto";
     const prefersDark =
       window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
-    sheet.classList.toggle("ctm-dark", isDark);
+    const sheet = document.getElementById("ctm-sheet");
+    if (sheet) sheet.classList.toggle("ctm-dark", isDark);
+    const newsModal = document.getElementById("ctm-news-modal");
+    if (newsModal) newsModal.classList.toggle("ctm-dark", isDark);
   }
 
   function hasNativeNotificationPermission() {
@@ -724,7 +753,7 @@
           <span class="ctm-sheet-updated" id="ctm-updated-label">読み込み待機中</span>
         </div>
         <div class="ctm-header-actions">
-          ${window.AndroidTactBridge ? '<button type="button" class="ctm-icon-btn" id="ctm-notify-test-btn">🔔テスト</button>' : ""}
+          <button type="button" class="ctm-icon-btn" id="ctm-news-btn">📢お知らせ</button>
           <button type="button" class="ctm-icon-btn" id="ctm-refresh-btn">更新</button>
           <button type="button" class="ctm-icon-btn" id="ctm-close-btn">閉じる</button>
         </div>
@@ -745,16 +774,7 @@
     // イベント登録
     document.getElementById("ctm-close-btn").addEventListener("click", () => toggleSheet(false));
     document.getElementById("ctm-refresh-btn").addEventListener("click", () => loadAllData(true));
-    const notifyTestBtn = document.getElementById("ctm-notify-test-btn");
-    if (notifyTestBtn && window.AndroidTactBridge) {
-      notifyTestBtn.addEventListener("click", () => {
-        try {
-          window.AndroidTactBridge.sendTestNotification();
-        } catch (_) {
-          // 無視
-        }
-      });
-    }
+    document.getElementById("ctm-news-btn").addEventListener("click", () => openNewsModal(0));
     document.getElementById("ctm-tabs").addEventListener("click", (e) => {
       const btn = e.target.closest(".ctm-tab");
       if (!btn) return;
@@ -1993,6 +2013,104 @@
   };
 
   // =========================================================
+  // アップデートお知らせモーダル（最新表示＋左サイドバーで過去10件切替）
+  // =========================================================
+  function ensureNewsModal() {
+    if (document.getElementById("ctm-news-backdrop")) return;
+    const backdrop = document.createElement("div");
+    backdrop.id = "ctm-news-backdrop";
+    backdrop.innerHTML = `
+      <div id="ctm-news-modal" role="dialog" aria-label="アップデートのお知らせ">
+        <div class="ctm-news-header">
+          <h3 class="ctm-news-header-title">📢 アップデートのお知らせ</h3>
+          <button type="button" class="ctm-news-close" id="ctm-news-close-btn">閉じる</button>
+        </div>
+        <div class="ctm-news-body">
+          <nav class="ctm-news-sidebar" id="ctm-news-sidebar" aria-label="過去のお知らせ一覧"></nav>
+          <div class="ctm-news-content" id="ctm-news-content"></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) closeNewsModal();
+    });
+    document.getElementById("ctm-news-close-btn").addEventListener("click", closeNewsModal);
+    applyTheme();
+  }
+
+  function renderNewsModal(selectedIndex = 0) {
+    ensureNewsModal();
+    const list = RELEASE_ANNOUNCEMENTS.slice(0, 10);
+    if (list.length === 0) return;
+
+    const idx = Math.max(0, Math.min(selectedIndex, list.length - 1));
+    const sidebar = document.getElementById("ctm-news-sidebar");
+    const content = document.getElementById("ctm-news-content");
+    if (!sidebar || !content) return;
+
+    sidebar.innerHTML = "";
+    list.forEach((entry, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `ctm-news-nav-item${i === idx ? " ctm-active" : ""}`;
+      btn.innerHTML = `
+        <span class="ctm-news-nav-ver">v${entry.version}</span>
+        <span class="ctm-news-nav-date">${entry.date}</span>
+      `;
+      btn.addEventListener("click", () => renderNewsModal(i));
+      sidebar.appendChild(btn);
+    });
+
+    const current = list[idx];
+    const itemsHtml = (current.items || []).map((line) => `<li>${line}</li>`).join("");
+    content.innerHTML = `
+      <span class="ctm-news-badge">${idx === 0 ? "最新 " : ""}v${current.version}</span>
+      <h4 class="ctm-news-item-title">${current.title}</h4>
+      <p class="ctm-news-item-date">${current.date}</p>
+      <ul class="ctm-news-list">${itemsHtml}</ul>
+    `;
+  }
+
+  function openNewsModal(selectedIndex = 0) {
+    renderNewsModal(selectedIndex);
+    applyTheme();
+    const backdrop = document.getElementById("ctm-news-backdrop");
+    if (backdrop) backdrop.classList.add("ctm-open");
+    markLatestNewsSeen();
+  }
+
+  function closeNewsModal() {
+    const backdrop = document.getElementById("ctm-news-backdrop");
+    if (backdrop) backdrop.classList.remove("ctm-open");
+    markLatestNewsSeen();
+  }
+
+  function markLatestNewsSeen() {
+    const latest = RELEASE_ANNOUNCEMENTS[0];
+    if (!latest) return;
+    try {
+      localStorage.setItem(STORAGE_KEYS.LAST_SEEN_NEWS, latest.version);
+    } catch (_) {
+    }
+  }
+
+  function maybeShowNewsAfterUpdate() {
+    const latest = RELEASE_ANNOUNCEMENTS[0];
+    if (!latest) return;
+    let lastSeen = "";
+    try {
+      lastSeen = localStorage.getItem(STORAGE_KEYS.LAST_SEEN_NEWS) || "";
+    } catch (_) {
+    }
+    if (lastSeen !== latest.version) {
+      // アップデート後の初回起動時のみ 1 回自動表示
+      setTimeout(() => openNewsModal(0), 600);
+    }
+  }
+
+  // =========================================================
   // 初期化エントリポイント
   // =========================================================
   function init() {
@@ -2001,6 +2119,7 @@
     applyTheme();
     observeCourseDrawer();
     loadAllData(false);
+    maybeShowNewsAfterUpdate();
 
     // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック
     if (
