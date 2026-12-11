@@ -1717,10 +1717,40 @@ html.ctm-page-dark .portletTitle {
 /* 選択中タブ（講義サイト一覧 / お気に入り / オプション等）の視認性確保 */
 html.ctm-page-dark .nav-tabs > li.active > a,
 html.ctm-page-dark .otherSitesMenuTab.active,
-html.ctm-page-dark #selectSiteModal .active > a {
+html.ctm-page-dark #selectSiteModal .active > a,
+html.ctm-page-dark #selectSiteModal [role="tab"][aria-selected="true"],
+html.ctm-page-dark #selectSiteModal .tab-btn.active {
   background-color: #2563eb !important;
   color: #ffffff !important;
   border-color: #3b82f6 !important;
+}
+
+/* 残っていた白パーツの一括ダーク化（講義サイト一覧ボタン・モーダルタブ・オプション・✎・設定ボタン） */
+html.ctm-page-dark .Mrphs-sitesNav__menuitem,
+html.ctm-page-dark .Mrphs-sitesNav__menuitem > a,
+html.ctm-page-dark .Mrphs-sitesNav__menuitem > button,
+html.ctm-page-dark .view-all-sites-btn,
+html.ctm-page-dark #viewAllSites,
+html.ctm-page-dark [class*="allSites"],
+html.ctm-page-dark [id*="viewAllSites"],
+html.ctm-page-dark #selectSiteModal [role="tab"],
+html.ctm-page-dark #selectSiteModal .tab-btn,
+html.ctm-page-dark #selectSiteModal .tab-bar,
+html.ctm-page-dark #selectSiteModal .tab-bar li,
+html.ctm-page-dark #selectSiteModal .tab-bar a,
+html.ctm-page-dark #selectSiteModal ul.otherSitesTabs li,
+html.ctm-page-dark #selectSiteModal ul.otherSitesTabs a,
+html.ctm-page-dark ul.navIntraTool li,
+html.ctm-page-dark ul.navIntraTool li a,
+html.ctm-page-dark ul.navIntraTool li span a,
+html.ctm-page-dark .Mrphs-toolTitleNav__link,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) .btn,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) .btn-default,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) .button {
+  background-color: #263042 !important;
+  background-image: none !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
 }
 
 /* 講義サイト一覧モーダル内のボタン（「設定」等）と右上の「×」ボタン */
