@@ -1635,19 +1635,139 @@
 .ctm-theme-slider.ctm-pos-2 .ctm-theme-slider-thumb { transform: translateX(200%); }
 
 /* =========================================================
-   TACT 本体のダークモード化（ボトムシート・モーダル・画像は除外）
+   TACT 本体のダークモード化（filter を使わず position:fixed を壊さない設計）
    ========================================================= */
 html.ctm-page-dark,
 html.ctm-page-dark body {
   background-color: #12151c !important;
+  color: #e5e7eb !important;
+  color-scheme: dark;
 }
 
-html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) {
-  filter: invert(0.9) hue-rotate(180deg);
+html.ctm-page-dark .Mrphs-portalWrapper,
+html.ctm-page-dark #pageBody,
+html.ctm-page-dark #content,
+html.ctm-page-dark .Mrphs-mainContent,
+html.ctm-page-dark .Mrphs-pagebody,
+html.ctm-page-dark .Mrphs-container,
+html.ctm-page-dark .Mrphs-toolBody,
+html.ctm-page-dark .portletBody,
+html.ctm-page-dark #toolMenuWrap,
+html.ctm-page-dark #toolMenu,
+html.ctm-page-dark .Mrphs-toolsNav__menuitem {
+  background-color: #12151c !important;
+  color: #e5e7eb !important;
 }
 
-html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) img,
-html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) video,
-html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) canvas {
-  filter: invert(1) hue-rotate(180deg);
+/* モバイルの講義サイト一覧ドロワー・カード・テーブル */
+html.ctm-page-dark #selectSiteModal,
+html.ctm-page-dark .Mrphs-sitesNav__dropdown,
+html.ctm-page-dark #otherSitesCategorWrap,
+html.ctm-page-dark .fav-sites-entry,
+html.ctm-page-dark .otherSitesCategorList li,
+html.ctm-page-dark .Mrphs-siteHierarchy,
+html.ctm-page-dark .panel,
+html.ctm-page-dark .panel-body,
+html.ctm-page-dark .card,
+html.ctm-page-dark .table,
+html.ctm-page-dark table,
+html.ctm-page-dark tr,
+html.ctm-page-dark td,
+html.ctm-page-dark th,
+html.ctm-page-dark .listHier tr,
+html.ctm-page-dark .listHier td,
+html.ctm-page-dark .listHier th,
+html.ctm-page-dark .navIntraTool,
+html.ctm-page-dark .instruction,
+html.ctm-page-dark .alertMessage,
+html.ctm-page-dark .information {
+  background-color: #1a1f2b !important;
+  color: #e5e7eb !important;
+  border-color: #2d3748 !important;
+}
+
+/* TACT 本体のリンク・見出し・入力欄（ボトムシート・モーダル外のみ） */
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) a {
+  color: #93c5fd !important;
+}
+
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) h1,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) h2,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) h3,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) h4,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) p,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) label,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) li {
+  color: #e5e7eb;
+}
+
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) input,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) textarea,
+html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) select {
+  background-color: #1f2937 !important;
+  color: #f3f4f6 !important;
+  border-color: #374151 !important;
+}
+
+/* ダークモード時の科目ハイライト色（読みやすい深めの背景色） */
+html.ctm-page-dark .ctm-course-danger { background-color: #451215 !important; }
+html.ctm-page-dark .ctm-course-warning { background-color: #45230a !important; }
+html.ctm-page-dark .ctm-course-soon { background-color: #0e331c !important; }
+html.ctm-page-dark .ctm-course-normal { background-color: #132544 !important; }
+
+/* =========================================================
+   ダークモード時のボトムシート・モーダル内文字視認性の徹底強化
+   ========================================================= */
+#ctm-sheet.ctm-dark .ctm-sheet-title,
+#ctm-sheet.ctm-dark .ctm-task-title,
+#ctm-sheet.ctm-dark .ctm-settings-title,
+#ctm-sheet.ctm-dark .ctm-folder-heading,
+#ctm-sheet.ctm-dark .ctm-icon-btn,
+#ctm-sheet.ctm-dark .ctm-chip,
+#ctm-sheet.ctm-dark .ctm-input,
+#ctm-sheet.ctm-dark .ctm-select,
+#ctm-sheet.ctm-dark .ctm-move-input,
+#ctm-sheet.ctm-dark .ctm-icon-option,
+#ctm-news-modal.ctm-dark .ctm-news-item-title,
+#ctm-news-modal.ctm-dark .ctm-news-list,
+#ctm-news-modal.ctm-dark .ctm-news-nav-ver,
+#ctm-glass-modal.ctm-dark .ctm-glass-modal-title,
+#ctm-glass-modal.ctm-dark .ctm-settings-title,
+#ctm-glass-modal.ctm-dark .ctm-icon-btn {
+  color: #f8fafc !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-tab {
+  color: #cbd5e1 !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-tab.ctm-active {
+  color: #ffffff !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-sheet-updated,
+#ctm-sheet.ctm-dark .ctm-course-name,
+#ctm-sheet.ctm-dark .ctm-due-date,
+#ctm-sheet.ctm-dark .ctm-settings-desc,
+#ctm-sheet.ctm-dark .ctm-drag-hint,
+#ctm-sheet.ctm-dark .ctm-empty,
+#ctm-sheet.ctm-dark .ctm-folder-chevron,
+#ctm-sheet.ctm-dark .ctm-icon-slider-btn,
+#ctm-news-modal.ctm-dark .ctm-news-item-date,
+#ctm-news-modal.ctm-dark .ctm-news-nav-date,
+#ctm-glass-modal.ctm-dark .ctm-glass-desc,
+#ctm-glass-modal.ctm-dark .ctm-glass-try-msg,
+#ctm-glass-modal.ctm-dark .ctm-glass-toggle-btn {
+  color: #cbd5e1 !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-icon-slider-btn.ctm-selected,
+#ctm-glass-modal.ctm-dark .ctm-glass-toggle-btn.ctm-selected {
+  color: #ffffff !important;
+}
+
+#ctm-glass-modal.ctm-dark .ctm-glass-try-btn {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.42), rgba(30, 58, 138, 0.36)) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
 }

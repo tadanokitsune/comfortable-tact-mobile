@@ -228,8 +228,18 @@
     const isGlass = Boolean(state.notifySettings.liquidGlassEnabled);
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
 
-    // TACT ページ本体もダークモードに連動
+    // TACT ページ本体もダークモードに連動（ネイティブ側にも伝えて白フラッシュを防止）
     document.documentElement.classList.toggle("ctm-page-dark", isDark);
+    const earlyDarkStyle = document.getElementById("ctm-early-dark");
+    if (!isDark && earlyDarkStyle) {
+      earlyDarkStyle.remove();
+    }
+    if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setDarkThemeActive === "function") {
+      try {
+        window.AndroidTactBridge.setDarkThemeActive(isDark);
+      } catch (_) {
+      }
+    }
 
     const fab = document.getElementById("ctm-fab");
     if (fab) {

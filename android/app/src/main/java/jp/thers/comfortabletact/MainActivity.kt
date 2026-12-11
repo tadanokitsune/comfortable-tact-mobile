@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -49,6 +50,8 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_TARGET_URL = "extra_target_url"
         private const val TACT_HOME_URL = "https://tact.ac.thers.ac.jp/portal"
         private const val TACT_HOST = "tact.ac.thers.ac.jp"
+        private const val PREFS_UI = "ctm_ui_prefs"
+        private const val KEY_DARK_ACTIVE = "dark_theme_active"
 
         // SSO 認証・大学関連ドメインは WebView 内でそのまま遷移させる
         private val INTERNAL_HOST_SUFFIXES = listOf(
@@ -198,6 +201,7 @@ class MainActivity : AppCompatActivity() {
 
         // JS からネイティブ通知スケジューラを呼び出すブリッジを登録
         webView.addJavascriptInterface(AndroidTactBridge(), "AndroidTactBridge")
+        applyWebViewBackgroundForTheme()
 
         // SSO 認証セッションを維持するため Cookie を有効化
         val cookieManager = CookieManager.getInstance()
@@ -241,6 +245,17 @@ class MainActivity : AppCompatActivity() {
                 if (request?.isForMainFrame == true) {
                     swipeRefresh.isRefreshing = false
                     showOfflineLibraryPage()
+                }
+            }
+
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                super.onPageCommitVisible(view, url)
+                // ダークモード時は最初の描画フレームで即座にダーク背景を当てて白フラッシュを防止
+                if (isDarkThemeActive() && url != null && Uri.parse(url).host?.equals(TACT_HOST, ignoreCase = true) == true) {
+                    view?.evaluateJavascript(
+                        "(function(){var d=document.documentElement;d.classList.add('ctm-page-dark');if(!document.getElementById('ctm-early-dark')){var s=document.createElement('style');s.id='ctm-early-dark';s.textContent='html,body,#pageBody,.Mrphs-portalWrapper,.Mrphs-mainContent{background:#12151c!important;color:#e5e7eb!important;}';(document.head||d).appendChild(s);}})();",
+                        null
+                    )
                 }
             }
 
@@ -656,6 +671,17 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setDarkThemeActive(isDark: Boolean) {
+            getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_DARK_ACTIVE, isDark)
+                .apply()
+            runOnUiThread {
+                applyWebViewBackgroundForTheme()
+            }
+        }
+
+        @JavascriptInterface
         fun setOverlayOpen(open: Boolean) {
             isWebOverlayOpen = open
             runOnUiThread {
@@ -758,6 +784,17 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun isDarkThemeActive(): Boolean {
+        return getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DARK_ACTIVE, false)
+    }
+
+    private fun applyWebViewBackgroundForTheme() {
+        val bg = if (isDarkThemeActive()) Color.parseColor("#12151C") else Color.WHITE
+        webView.setBackgroundColor(bg)
+        swipeRefresh.setBackgroundColor(bg)
     }
 
     private fun isUsingCellularNetwork(): Boolean {
