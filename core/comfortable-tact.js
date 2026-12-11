@@ -82,7 +82,7 @@
     enabled: true,
     notifyNewAssignments: true,
     syncIntervalHours: 6, // デフォルト: 6時間おき
-    themeMode: "auto",    // auto | light | dark
+    themeMode: "glass-auto", // glass-auto | glass-light | glass-dark | auto | light | dark
     offsetsMinutes: [1440, 180, 60], // デフォルト: 24時間前 / 3時間前 / 1時間前
   };
 
@@ -143,7 +143,8 @@
     const rawHours = Number(saved.syncIntervalHours);
     const syncIntervalHours =
       Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : DEFAULT_NOTIFY_SETTINGS.syncIntervalHours;
-    const themeMode = ["auto", "light", "dark"].includes(saved.themeMode) ? saved.themeMode : "auto";
+    const validThemes = ["glass-auto", "glass-light", "glass-dark", "auto", "light", "dark"];
+    const themeMode = validThemes.includes(saved.themeMode) ? saved.themeMode : "glass-auto";
     return {
       enabled: saved.enabled !== false,
       notifyNewAssignments: saved.notifyNewAssignments !== false,
@@ -156,14 +157,45 @@
   }
 
   function applyTheme() {
-    const mode = state.notifySettings.themeMode || "auto";
+    const mode = state.notifySettings.themeMode || "glass-auto";
     const prefersDark =
       window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const isDark = mode === "dark" || (mode === "auto" && prefersDark);
+    const isGlass = mode.startsWith("glass-");
+    const isDark =
+      mode === "dark" ||
+      mode === "glass-dark" ||
+      ((mode === "auto" || mode === "glass-auto") && prefersDark);
+
+    const fab = document.getElementById("ctm-fab");
+    if (fab) {
+      fab.classList.toggle("ctm-glass", isGlass);
+      fab.classList.toggle("ctm-dark", isDark);
+    }
+    const backdrop = document.getElementById("ctm-backdrop");
+    if (backdrop) {
+      backdrop.classList.toggle("ctm-glass-backdrop", isGlass);
+    }
     const sheet = document.getElementById("ctm-sheet");
-    if (sheet) sheet.classList.toggle("ctm-dark", isDark);
+    if (sheet) {
+      sheet.classList.toggle("ctm-glass", isGlass);
+      sheet.classList.toggle("ctm-dark", isDark);
+    }
     const newsModal = document.getElementById("ctm-news-modal");
-    if (newsModal) newsModal.classList.toggle("ctm-dark", isDark);
+    if (newsModal) {
+      newsModal.classList.toggle("ctm-glass", isGlass);
+      newsModal.classList.toggle("ctm-dark", isDark);
+    }
+    updateTabLens();
+  }
+
+  function updateTabLens() {
+    const tabsEl = document.getElementById("ctm-tabs");
+    const lens = document.getElementById("ctm-tab-lens");
+    if (!tabsEl || !lens) return;
+    const activeBtn = tabsEl.querySelector(".ctm-tab.ctm-active");
+    if (!activeBtn) return;
+    lens.style.width = `${activeBtn.offsetWidth}px`;
+    lens.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
   }
 
   function hasNativeNotificationPermission() {
@@ -760,6 +792,7 @@
       </div>
       <div class="ctm-status-bar" id="ctm-status-bar"></div>
       <div class="ctm-tabs" id="ctm-tabs">
+        <div class="ctm-tab-lens" id="ctm-tab-lens"></div>
         <button type="button" class="ctm-tab ctm-active" data-tab="all">すべて</button>
         <button type="button" class="ctm-tab" data-tab="assignment">課題</button>
         <button type="button" class="ctm-tab" data-tab="quiz">小テスト</button>
@@ -782,6 +815,7 @@
       document.querySelectorAll(".ctm-tab").forEach((el) => {
         el.classList.toggle("ctm-active", el === btn);
       });
+      updateTabLens();
       renderTaskList();
     });
   }
@@ -795,6 +829,7 @@
     sheet.classList.toggle("ctm-open", open);
     if (open) {
       renderTaskList();
+      requestAnimationFrame(updateTabLens);
     }
   }
 
@@ -1488,19 +1523,22 @@
       container.appendChild(permBanner);
     }
 
-    // 0.5. テーマ設定（ライト / ダーク / 端末に合わせる）
+    // 0.5. テーマ設定（Liquid Glass / 通常ライト / ダーク）
     const themeCard = document.createElement("div");
     themeCard.className = "ctm-settings-card";
     themeCard.innerHTML = `
       <div class="ctm-settings-row">
         <div>
-          <p class="ctm-settings-title">テーマ（ダークモード）</p>
+          <p class="ctm-settings-title">テーマ（Liquid Glass 実験）</p>
           <p class="ctm-settings-desc">課題一覧・設定パネルの表示テーマを切り替えます。</p>
         </div>
         <select class="ctm-select" id="ctm-theme-select">
-          <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
-          <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
-          <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
+          <option value="glass-auto" ${state.notifySettings.themeMode === "glass-auto" ? "selected" : ""}>✨ Liquid Glass（自動）</option>
+          <option value="glass-light" ${state.notifySettings.themeMode === "glass-light" ? "selected" : ""}>✨ Liquid Glass（ライト）</option>
+          <option value="glass-dark" ${state.notifySettings.themeMode === "glass-dark" ? "selected" : ""}>🌙 Liquid Glass（ダーク）</option>
+          <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>通常（自動）</option>
+          <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>通常（ライト）</option>
+          <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>通常（ダーク）</option>
         </select>
       </div>
     `;
@@ -2121,20 +2159,27 @@
     loadAllData(false);
     maybeShowNewsAfterUpdate();
 
-    // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック
+    // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック（実験版 -exp は除く）
     if (
       !state.updateCheckedOnce &&
       window.AndroidTactBridge &&
       typeof window.AndroidTactBridge.checkForUpdate === "function"
     ) {
-      state.updateCheckedOnce = true;
-      setTimeout(() => {
-        try {
-          window.AndroidTactBridge.checkForUpdate(true);
-        } catch (_) {
-          // 無視
-        }
-      }, 2500);
+      let ver = "";
+      try {
+        ver = window.AndroidTactBridge.getAppVersion() || "";
+      } catch (_) {
+      }
+      if (!ver.includes("exp")) {
+        state.updateCheckedOnce = true;
+        setTimeout(() => {
+          try {
+            window.AndroidTactBridge.checkForUpdate(true);
+          } catch (_) {
+            // 無視
+          }
+        }, 2500);
+      }
     }
   }
 

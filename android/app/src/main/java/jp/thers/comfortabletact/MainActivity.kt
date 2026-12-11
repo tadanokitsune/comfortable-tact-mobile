@@ -578,7 +578,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun getAppIcon(): String {
-            val darkComp = ComponentName(applicationContext, "${packageName}.LauncherDark")
+            val darkComp = ComponentName(applicationContext, "jp.thers.comfortabletact.LauncherDark")
             val state = packageManager.getComponentEnabledSetting(darkComp)
             return if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) "dark" else "light"
         }
@@ -587,8 +587,8 @@ class MainActivity : AppCompatActivity() {
         fun setAppIcon(mode: String) {
             runOnUiThread {
                 val useDark = mode == "dark"
-                val lightComp = ComponentName(applicationContext, "${packageName}.LauncherLight")
-                val darkComp = ComponentName(applicationContext, "${packageName}.LauncherDark")
+                val lightComp = ComponentName(applicationContext, "jp.thers.comfortabletact.LauncherLight")
+                val darkComp = ComponentName(applicationContext, "jp.thers.comfortabletact.LauncherDark")
 
                 val enableComp = if (useDark) darkComp else lightComp
                 val disableComp = if (useDark) lightComp else darkComp
