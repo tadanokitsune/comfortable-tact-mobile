@@ -82,7 +82,8 @@
     enabled: true,
     notifyNewAssignments: true,
     syncIntervalHours: 6, // デフォルト: 6時間おき
-    themeMode: "glass-auto", // glass-auto | glass-light | glass-dark | auto | light | dark
+    themeMode: "auto",    // auto | light | dark
+    liquidGlassEnabled: true, // Liquid Glass UI の ON / OFF（テーマとは独立）
     offsetsMinutes: [1440, 180, 60], // デフォルト: 24時間前 / 3時間前 / 1時間前
   };
 
@@ -137,19 +138,30 @@
         notifyNewAssignments: DEFAULT_NOTIFY_SETTINGS.notifyNewAssignments,
         syncIntervalHours: DEFAULT_NOTIFY_SETTINGS.syncIntervalHours,
         themeMode: DEFAULT_NOTIFY_SETTINGS.themeMode,
+        liquidGlassEnabled: DEFAULT_NOTIFY_SETTINGS.liquidGlassEnabled,
         offsetsMinutes: [...DEFAULT_NOTIFY_SETTINGS.offsetsMinutes],
       };
     }
     const rawHours = Number(saved.syncIntervalHours);
     const syncIntervalHours =
       Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : DEFAULT_NOTIFY_SETTINGS.syncIntervalHours;
-    const validThemes = ["glass-auto", "glass-light", "glass-dark", "auto", "light", "dark"];
-    const themeMode = validThemes.includes(saved.themeMode) ? saved.themeMode : "glass-auto";
+    // 旧実験設定 (glass-auto / glass-light / glass-dark) からの自動移行もサポート
+    let rawTheme = String(saved.themeMode || "auto");
+    let migratedGlass =
+      typeof saved.liquidGlassEnabled === "boolean"
+        ? saved.liquidGlassEnabled
+        : DEFAULT_NOTIFY_SETTINGS.liquidGlassEnabled;
+    if (rawTheme.startsWith("glass-")) {
+      migratedGlass = true;
+      rawTheme = rawTheme.replace("glass-", "");
+    }
+    const themeMode = ["auto", "light", "dark"].includes(rawTheme) ? rawTheme : "auto";
     return {
       enabled: saved.enabled !== false,
       notifyNewAssignments: saved.notifyNewAssignments !== false,
       syncIntervalHours,
       themeMode,
+      liquidGlassEnabled: migratedGlass,
       offsetsMinutes: saved.offsetsMinutes
         .map((n) => Number(n))
         .filter((n) => Number.isFinite(n) && n > 0),
@@ -157,14 +169,11 @@
   }
 
   function applyTheme() {
-    const mode = state.notifySettings.themeMode || "glass-auto";
+    const mode = state.notifySettings.themeMode || "auto";
     const prefersDark =
       window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const isGlass = mode.startsWith("glass-");
-    const isDark =
-      mode === "dark" ||
-      mode === "glass-dark" ||
-      ((mode === "auto" || mode === "glass-auto") && prefersDark);
+    const isGlass = Boolean(state.notifySettings.liquidGlassEnabled);
+    const isDark = mode === "dark" || (mode === "auto" && prefersDark);
 
     const fab = document.getElementById("ctm-fab");
     if (fab) {
@@ -184,6 +193,11 @@
     if (newsModal) {
       newsModal.classList.toggle("ctm-glass", isGlass);
       newsModal.classList.toggle("ctm-dark", isDark);
+    }
+    const glassModal = document.getElementById("ctm-glass-modal");
+    if (glassModal) {
+      glassModal.classList.toggle("ctm-glass", isGlass);
+      glassModal.classList.toggle("ctm-dark", isDark);
     }
     updateTabLens();
   }
@@ -918,8 +932,11 @@
     const newsOpen = Boolean(
       document.getElementById("ctm-news-backdrop")?.classList.contains("ctm-open")
     );
+    const glassOpen = Boolean(
+      document.getElementById("ctm-glass-backdrop")?.classList.contains("ctm-open")
+    );
     try {
-      window.AndroidTactBridge.setOverlayOpen(Boolean(state.isOpen || newsOpen));
+      window.AndroidTactBridge.setOverlayOpen(Boolean(state.isOpen || newsOpen || glassOpen));
     } catch (_) {
     }
   }
@@ -1779,22 +1796,19 @@
       container.appendChild(permBanner);
     }
 
-    // 0.5. テーマ設定（Liquid Glass / 通常ライト / ダーク）
+    // 0.5. テーマ設定（ライト / ダーク / 自動）
     const themeCard = document.createElement("div");
     themeCard.className = "ctm-settings-card";
     themeCard.innerHTML = `
       <div class="ctm-settings-row">
         <div>
-          <p class="ctm-settings-title">テーマ（Liquid Glass 実験）</p>
+          <p class="ctm-settings-title">テーマ（ダークモード）</p>
           <p class="ctm-settings-desc">課題一覧・設定パネルの表示テーマを切り替えます。</p>
         </div>
         <select class="ctm-select" id="ctm-theme-select">
-          <option value="glass-auto" ${state.notifySettings.themeMode === "glass-auto" ? "selected" : ""}>✨ Liquid Glass（自動）</option>
-          <option value="glass-light" ${state.notifySettings.themeMode === "glass-light" ? "selected" : ""}>✨ Liquid Glass（ライト）</option>
-          <option value="glass-dark" ${state.notifySettings.themeMode === "glass-dark" ? "selected" : ""}>🌙 Liquid Glass（ダーク）</option>
-          <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>通常（自動）</option>
-          <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>通常（ライト）</option>
-          <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>通常（ダーク）</option>
+          <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
+          <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
+          <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
         </select>
       </div>
     `;
@@ -1806,6 +1820,23 @@
       renderNotifySettings(container);
     });
 
+    // 0.55. Liquid Glass 設定ボタン（ポップアップを開く）
+    const glassSettingCard = document.createElement("div");
+    glassSettingCard.className = "ctm-settings-card";
+    glassSettingCard.innerHTML = `
+      <div class="ctm-settings-row">
+        <div>
+          <p class="ctm-settings-title">✨ Liquid Glass UI</p>
+          <p class="ctm-settings-desc">現在: <strong>${state.notifySettings.liquidGlassEnabled ? "ON" : "OFF"}</strong>（すりガラス＆バネ動作の実験UI）</p>
+        </div>
+        <button type="button" class="ctm-primary-btn" id="ctm-open-glass-modal-btn">設定</button>
+      </div>
+    `;
+    container.appendChild(glassSettingCard);
+    glassSettingCard.querySelector("#ctm-open-glass-modal-btn").addEventListener("click", () => {
+      openGlassSettingsModal(container);
+    });
+
     // 0.6. アプリアイコン切替（Android アプリ内のみ：ガラス時はスライド式 UI）
     if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setAppIcon === "function") {
       let currentIcon = "light";
@@ -1814,7 +1845,7 @@
       } catch (_) {
         currentIcon = "light";
       }
-      const isGlassMode = (state.notifySettings.themeMode || "glass-auto").startsWith("glass-");
+      const isGlassMode = Boolean(state.notifySettings.liquidGlassEnabled);
       const iconCard = document.createElement("div");
       iconCard.className = "ctm-settings-card";
 
@@ -2340,6 +2371,95 @@
       // 無視
     }
   };
+
+  // =========================================================
+  // Liquid Glass 設定ポップアップ（説明＋お試しボタン＋緑/赤ガラススライド ON/OFF）
+  // =========================================================
+  function openGlassSettingsModal(settingsContainer) {
+    let backdrop = document.getElementById("ctm-glass-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "ctm-glass-backdrop";
+      backdrop.innerHTML = `
+        <div id="ctm-glass-modal" role="dialog" aria-label="Liquid Glass 設定">
+          <div class="ctm-glass-modal-head">
+            <h3 class="ctm-glass-modal-title">✨ Liquid Glass 設定</h3>
+            <button type="button" class="ctm-icon-btn" id="ctm-glass-close-btn">閉じる</button>
+          </div>
+          <div class="ctm-glass-modal-body">
+            <p class="ctm-glass-desc">
+              背後の画面が透けるすりガラスの質感、光沢のあるガラスリム、バネのように滑らかに移動するタブレンズを楽しめる UI モードです。ライト／ダークテーマと自由に組み合わせられます。
+            </p>
+            <div class="ctm-glass-try-wrap">
+              <button type="button" class="ctm-glass-try-btn" id="ctm-glass-try-btn">✨ タップしてお試し</button>
+              <span class="ctm-glass-try-msg" id="ctm-glass-try-msg">押すとガラスボタンの弾む感触を試せます</span>
+            </div>
+            <div>
+              <p class="ctm-settings-title" style="margin-bottom:8px;">Liquid Glass UI の切り替え</p>
+              <div class="ctm-glass-toggle-slider" id="ctm-glass-toggle-slider">
+                <div class="ctm-glass-toggle-thumb"></div>
+                <button type="button" class="ctm-glass-toggle-btn" data-val="on">ON</button>
+                <button type="button" class="ctm-glass-toggle-btn" data-val="off">OFF</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeGlassSettingsModal();
+      });
+      backdrop.querySelector("#ctm-glass-close-btn").addEventListener("click", closeGlassSettingsModal);
+
+      let tryCount = 0;
+      const tryMessages = [
+        "✨ ぷっくり弾むガラスの感触です！",
+        "💎 光沢リムとすりガラスが反映されます",
+        "🫧 タブ切替もガラスレンズで滑らかに動きます",
+      ];
+      backdrop.querySelector("#ctm-glass-try-btn").addEventListener("click", () => {
+        const msgEl = backdrop.querySelector("#ctm-glass-try-msg");
+        if (msgEl) msgEl.textContent = tryMessages[tryCount % tryMessages.length];
+        tryCount++;
+      });
+    }
+
+    const slider = backdrop.querySelector("#ctm-glass-toggle-slider");
+    const syncSliderVisual = () => {
+      const isOn = Boolean(state.notifySettings.liquidGlassEnabled);
+      slider.classList.toggle("ctm-state-on", isOn);
+      slider.classList.toggle("ctm-state-off", !isOn);
+      slider.querySelectorAll(".ctm-glass-toggle-btn").forEach((b) => {
+        const val = b.getAttribute("data-val");
+        b.classList.toggle("ctm-selected", (isOn && val === "on") || (!isOn && val === "off"));
+      });
+    };
+    syncSliderVisual();
+
+    slider.querySelectorAll(".ctm-glass-toggle-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const nextOn = btn.getAttribute("data-val") === "on";
+        state.notifySettings.liquidGlassEnabled = nextOn;
+        saveNotifySettings();
+        applyTheme();
+        syncSliderVisual();
+        if (settingsContainer && state.activeTab === "settings") {
+          renderNotifySettings(settingsContainer);
+        }
+      };
+    });
+
+    backdrop.classList.add("ctm-open");
+    applyTheme();
+    syncNativeOverlayState();
+  }
+
+  function closeGlassSettingsModal() {
+    const backdrop = document.getElementById("ctm-glass-backdrop");
+    if (backdrop) backdrop.classList.remove("ctm-open");
+    syncNativeOverlayState();
+  }
 
   // =========================================================
   // アップデートお知らせモーダル（最新表示＋左サイドバーで過去10件切替）
