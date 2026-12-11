@@ -169,21 +169,22 @@
     };
   }
 
-  // 2択ガラススライダーの左右ドラッグ操作ヘルパー（タップとドラッグの両方に対応）
-  function attachGlassSliderGesture(sliderEl, thumbEl, getIndex, onPreviewIndex, onCommitIndex) {
+  // N択（2択・3択）ガラススライダーの左右ドラッグ操作ヘルパー
+  function attachGlassSliderGesture(sliderEl, thumbEl, getIndex, onPreviewIndex, onCommitIndex, count = 2) {
     let dragging = false;
     let moved = false;
     let startX = 0;
-    let startRatio = 0;
-    let currentRatio = 0;
+    let startIdx = 0;
+    let currentPos = 0;
+    const maxIdx = Math.max(1, count - 1);
 
     sliderEl.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 1) return;
       dragging = true;
       moved = false;
       startX = e.touches[0].clientX;
-      startRatio = getIndex() === 1 ? 1 : 0;
-      currentRatio = startRatio;
+      startIdx = Math.max(0, Math.min(maxIdx, getIndex()));
+      currentPos = startIdx;
       thumbEl.style.transition = "none";
     }, { passive: true });
 
@@ -195,11 +196,11 @@
         if (e.cancelable) e.preventDefault();
       }
       if (!moved) return;
-      const halfWidth = Math.max(40, (sliderEl.clientWidth - 8) / 2);
-      currentRatio = Math.max(0, Math.min(1, startRatio + dx / halfWidth));
-      thumbEl.style.transform = `translateX(${currentRatio * 100}%)`;
+      const segWidth = Math.max(32, (sliderEl.clientWidth - 8) / count);
+      currentPos = Math.max(0, Math.min(maxIdx, startIdx + dx / segWidth));
+      thumbEl.style.transform = `translateX(${currentPos * 100}%)`;
       if (typeof onPreviewIndex === "function") {
-        onPreviewIndex(currentRatio >= 0.5 ? 1 : 0);
+        onPreviewIndex(Math.round(currentPos));
       }
     }, { passive: false });
 
@@ -211,7 +212,7 @@
       if (moved) {
         sliderEl.setAttribute("data-ctm-just-slid", "1");
         setTimeout(() => sliderEl.removeAttribute("data-ctm-just-slid"), 220);
-        const nextIdx = currentRatio >= 0.5 ? 1 : 0;
+        const nextIdx = Math.max(0, Math.min(maxIdx, Math.round(currentPos)));
         onCommitIndex(nextIdx);
       }
     };
@@ -226,6 +227,9 @@
       window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     const isGlass = Boolean(state.notifySettings.liquidGlassEnabled);
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
+
+    // TACT ページ本体もダークモードに連動
+    document.documentElement.classList.toggle("ctm-page-dark", isDark);
 
     const fab = document.getElementById("ctm-fab");
     if (fab) {
@@ -1832,29 +1836,80 @@
       container.appendChild(permBanner);
     }
 
-    // 0.5. テーマ設定（ライト / ダーク / 自動）
+    // 0.5. テーマ設定（ライト / ダーク / 自動：ガラス時は3択スライド式）
+    const isGlassThemeUI = Boolean(state.notifySettings.liquidGlassEnabled);
     const themeCard = document.createElement("div");
     themeCard.className = "ctm-settings-card";
-    themeCard.innerHTML = `
-      <div class="ctm-settings-row">
-        <div>
-          <p class="ctm-settings-title">テーマ（ダークモード）</p>
-          <p class="ctm-settings-desc">課題一覧・設定パネルの表示テーマを切り替えます。</p>
+    if (isGlassThemeUI) {
+      const themeOrder = ["auto", "light", "dark"];
+      const currentIdx = Math.max(0, themeOrder.indexOf(state.notifySettings.themeMode || "auto"));
+      themeCard.innerHTML = `
+        <p class="ctm-settings-title">テーマ（ダークモード）</p>
+        <p class="ctm-settings-desc">TACT 本体とパネルの表示テーマを切り替えます（スライド操作対応）。</p>
+        <div class="ctm-theme-slider ctm-pos-${currentIdx}" id="ctm-theme-slider">
+          <div class="ctm-theme-slider-thumb"></div>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 0 ? "ctm-selected" : ""}" data-theme="auto">自動</button>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 1 ? "ctm-selected" : ""}" data-theme="light">ライト</button>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 2 ? "ctm-selected" : ""}" data-theme="dark">ダーク</button>
         </div>
-        <select class="ctm-select" id="ctm-theme-select">
-          <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
-          <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
-          <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
-        </select>
-      </div>
-    `;
-    container.appendChild(themeCard);
-    themeCard.querySelector("#ctm-theme-select").addEventListener("change", (e) => {
-      state.notifySettings.themeMode = e.target.value;
-      saveNotifySettings();
-      applyTheme();
-      renderNotifySettings(container);
-    });
+      `;
+      container.appendChild(themeCard);
+      const tSlider = themeCard.querySelector("#ctm-theme-slider");
+      const tThumb = tSlider.querySelector(".ctm-theme-slider-thumb");
+
+      const applyThemeSliderVisual = (idx) => {
+        tSlider.classList.remove("ctm-pos-0", "ctm-pos-1", "ctm-pos-2");
+        tSlider.classList.add(`ctm-pos-${idx}`);
+        tSlider.querySelectorAll(".ctm-icon-slider-btn").forEach((b, i) => {
+          b.classList.toggle("ctm-selected", i === idx);
+        });
+      };
+
+      const commitThemeIdx = (idx) => {
+        const nextMode = themeOrder[idx] || "auto";
+        state.notifySettings.themeMode = nextMode;
+        saveNotifySettings();
+        applyThemeSliderVisual(idx);
+        applyTheme();
+      };
+
+      attachGlassSliderGesture(
+        tSlider,
+        tThumb,
+        () => Math.max(0, themeOrder.indexOf(state.notifySettings.themeMode || "auto")),
+        (idx) => applyThemeSliderVisual(idx),
+        (idx) => commitThemeIdx(idx),
+        3
+      );
+
+      tSlider.querySelectorAll(".ctm-icon-slider-btn").forEach((btn, idx) => {
+        btn.addEventListener("click", () => {
+          if (tSlider.getAttribute("data-ctm-just-slid") === "1") return;
+          commitThemeIdx(idx);
+        });
+      });
+    } else {
+      themeCard.innerHTML = `
+        <div class="ctm-settings-row">
+          <div>
+            <p class="ctm-settings-title">テーマ（ダークモード）</p>
+            <p class="ctm-settings-desc">TACT 本体とパネルの表示テーマを切り替えます。</p>
+          </div>
+          <select class="ctm-select" id="ctm-theme-select">
+            <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
+            <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
+            <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
+          </select>
+        </div>
+      `;
+      container.appendChild(themeCard);
+      themeCard.querySelector("#ctm-theme-select").addEventListener("change", (e) => {
+        state.notifySettings.themeMode = e.target.value;
+        saveNotifySettings();
+        applyTheme();
+        renderNotifySettings(container);
+      });
+    }
 
     // 0.55. Liquid Glass 設定ボタン（ポップアップを開く）
     const glassSettingCard = document.createElement("div");
