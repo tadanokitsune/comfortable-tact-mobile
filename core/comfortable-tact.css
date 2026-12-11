@@ -235,6 +235,9 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
 .ctm-tab.ctm-active {
@@ -1073,6 +1076,7 @@
 .ctm-tab-lens {
   display: none;
   position: absolute;
+  left: 0;
   top: 9px;
   height: calc(100% - 18px);
   border-radius: 999px;
@@ -1103,9 +1107,19 @@
 #ctm-sheet.ctm-glass .ctm-tab {
   position: relative;
   z-index: 1;
-  background: transparent;
-  border-color: transparent;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
   transition: color 0.2s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#ctm-sheet.ctm-glass .ctm-tab:active,
+#ctm-sheet.ctm-glass .ctm-tab:focus {
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 #ctm-sheet.ctm-glass .ctm-tab:active {
@@ -1113,8 +1127,8 @@
 }
 
 #ctm-sheet.ctm-glass .ctm-tab.ctm-active {
-  background: transparent;
-  border-color: transparent;
+  background: transparent !important;
+  border-color: transparent !important;
   color: #002c76;
 }
 
@@ -1191,4 +1205,110 @@
 
 #ctm-news-modal.ctm-glass.ctm-dark .ctm-news-sidebar {
   background: rgba(15, 23, 42, 0.42);
+}
+
+/* =========================================================
+   ガラス用スライド式アプリアイコン切替 & 資料長押しドラッグ
+   ========================================================= */
+.ctm-icon-slider {
+  position: relative;
+  display: flex;
+  margin-top: 10px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+#ctm-sheet.ctm-dark .ctm-icon-slider {
+  background: rgba(0, 0, 0, 0.34);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.ctm-icon-slider-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.90), rgba(219, 234, 254, 0.62));
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 4px 14px rgba(0, 44, 118, 0.18),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+  pointer-events: none;
+  transition: transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+#ctm-sheet.ctm-dark .ctm-icon-slider-thumb {
+  background: linear-gradient(135deg, rgba(96, 165, 250, 0.45), rgba(59, 130, 246, 0.25));
+  border-color: rgba(255, 255, 255, 0.30);
+}
+
+.ctm-icon-slider.ctm-slider-dark .ctm-icon-slider-thumb {
+  transform: translateX(100%);
+}
+
+.ctm-icon-slider-btn {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ctm-text-muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease;
+}
+
+.ctm-icon-slider-btn.ctm-selected {
+  color: #002c76;
+}
+
+#ctm-sheet.ctm-dark .ctm-icon-slider-btn.ctm-selected {
+  color: #ffffff;
+}
+
+.ctm-icon-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+/* オフライン保存資料 長押しドラッグ中のスタイル */
+.ctm-pdf-card-draggable {
+  touch-action: pan-y;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.ctm-pdf-card-dragging {
+  position: relative;
+  z-index: 50;
+  transform: scale(1.03);
+  box-shadow: 0 14px 32px rgba(0, 44, 118, 0.28) !important;
+  opacity: 0.94;
+  touch-action: none;
+}
+
+.ctm-drag-hint {
+  font-size: 11px;
+  color: var(--ctm-text-muted);
+  margin: 0 0 8px 2px;
 }

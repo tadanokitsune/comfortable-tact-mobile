@@ -686,6 +686,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun reorderFavoritePdfs(orderedIdsJson: String): Boolean {
+            return FavoritePdfStore.reorderByIds(applicationContext, orderedIdsJson)
+        }
+
+        @JavascriptInterface
         fun syncSiteNames(sitesJson: String) {
             try {
                 val obj = org.json.JSONObject(sitesJson)

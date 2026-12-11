@@ -1334,6 +1334,104 @@
       container.appendChild(bulkMoveCard);
     }
 
+    if (!state.pdfSelectMode && visibleItems.length > 1) {
+      const hint = document.createElement("p");
+      hint.className = "ctm-drag-hint";
+      hint.textContent = "💡 資料カードを長押しして上下にドラッグすると並べ替えできます";
+      container.appendChild(hint);
+    }
+
+    function persistCurrentPdfOrder() {
+      if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.reorderFavoritePdfs !== "function") {
+        return;
+      }
+      const domIds = Array.from(container.querySelectorAll("[data-ctm-fav-id]")).map((el) =>
+        el.getAttribute("data-ctm-fav-id")
+      );
+      if (domIds.length > 0) {
+        try {
+          window.AndroidTactBridge.reorderFavoritePdfs(JSON.stringify(domIds));
+        } catch (_) {
+        }
+      }
+    }
+
+    function attachLongPressDrag(card, groupEl) {
+      let pressTimer = null;
+      let isDragging = false;
+      let startY = 0;
+
+      function cancelTimer() {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      }
+
+      function onStart(clientY, target) {
+        // ボタンや入力欄のタップはドラッグ開始しない
+        if (target && target.closest("button, input, select")) return;
+        startY = clientY;
+        cancelTimer();
+        pressTimer = setTimeout(() => {
+          isDragging = true;
+          card.classList.add("ctm-pdf-card-dragging");
+          if (navigator.vibrate) {
+            try {
+              navigator.vibrate(25);
+            } catch (_) {
+            }
+          }
+        }, 340);
+      }
+
+      function onMove(clientY, e) {
+        if (!isDragging) {
+          if (Math.abs(clientY - startY) > 10) cancelTimer();
+          return;
+        }
+        if (e && e.cancelable) e.preventDefault();
+
+        const siblings = Array.from(groupEl.querySelectorAll(".ctm-pdf-card-draggable")).filter(
+          (el) => el !== card
+        );
+        for (const sib of siblings) {
+          const rect = sib.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          if (clientY < midY) {
+            if (sib.previousElementSibling !== card) {
+              groupEl.insertBefore(card, sib);
+            }
+            return;
+          }
+        }
+        if (groupEl.lastElementChild !== card) {
+          groupEl.appendChild(card);
+        }
+      }
+
+      function onEnd() {
+        cancelTimer();
+        if (!isDragging) return;
+        isDragging = false;
+        card.classList.remove("ctm-pdf-card-dragging");
+        card.setAttribute("data-ctm-just-dragged", "1");
+        setTimeout(() => card.removeAttribute("data-ctm-just-dragged"), 250);
+        persistCurrentPdfOrder();
+      }
+
+      card.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        onStart(e.touches[0].clientY, e.target);
+      }, { passive: true });
+      card.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        onMove(e.touches[0].clientY, e);
+      }, { passive: false });
+      card.addEventListener("touchend", onEnd);
+      card.addEventListener("touchcancel", onEnd);
+    }
+
     targetFolders.forEach((fname) => {
       const itemsInFolder = list.filter((it) => ((it.folderName || "未分類").trim() || "未分類") === fname);
       if (itemsInFolder.length === 0) return;
@@ -1343,10 +1441,18 @@
       heading.textContent = `📁 ${fname} (${itemsInFolder.length})`;
       container.appendChild(heading);
 
+      const groupEl = document.createElement("div");
+      groupEl.className = "ctm-folder-group";
+      container.appendChild(groupEl);
+
       itemsInFolder.forEach((item) => {
         const isChecked = Boolean(state.selectedPdfIds[item.id]);
         const card = document.createElement("div");
-        card.className = "ctm-card ctm-level-normal";
+        card.className = `ctm-card ctm-level-normal${!state.pdfSelectMode ? " ctm-pdf-card-draggable" : ""}`;
+        card.setAttribute("data-ctm-fav-id", item.id);
+        if (!state.pdfSelectMode) {
+          attachLongPressDrag(card, groupEl);
+        }
 
         if (state.pdfSelectMode) {
           const cb = document.createElement("input");
@@ -1388,6 +1494,7 @@
         titleBtn.textContent = item.fileName || "document.pdf";
         titleBtn.addEventListener("click", (e) => {
           e.preventDefault();
+          if (card.getAttribute("data-ctm-just-dragged") === "1") return;
           if (state.pdfSelectMode) {
             if (state.selectedPdfIds[item.id]) {
               delete state.selectedPdfIds[item.id];
@@ -1505,7 +1612,7 @@
         }
 
         card.appendChild(body);
-        container.appendChild(card);
+        groupEl.appendChild(card);
       });
     });
   }
@@ -1547,9 +1654,10 @@
       state.notifySettings.themeMode = e.target.value;
       saveNotifySettings();
       applyTheme();
+      renderNotifySettings(container);
     });
 
-    // 0.6. アプリアイコン切替（Android アプリ内のみ）
+    // 0.6. アプリアイコン切替（Android アプリ内のみ：ガラス時はスライド式 UI）
     if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setAppIcon === "function") {
       let currentIcon = "light";
       try {
@@ -1557,34 +1665,68 @@
       } catch (_) {
         currentIcon = "light";
       }
+      const isGlassMode = (state.notifySettings.themeMode || "glass-auto").startsWith("glass-");
       const iconCard = document.createElement("div");
       iconCard.className = "ctm-settings-card";
-      iconCard.innerHTML = `
-        <p class="ctm-settings-title">アプリアイコン</p>
-        <p class="ctm-settings-desc">ホーム画面のアイコンを白・黒から選べます（反映に数秒かかることがあります）。</p>
-        <div class="ctm-icon-option-row">
-          <button type="button" class="ctm-icon-option ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
-            <span class="ctm-icon-preview ctm-icon-preview-light">T</span>
-            <span>白（デフォルト）</span>
-          </button>
-          <button type="button" class="ctm-icon-option ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
-            <span class="ctm-icon-preview ctm-icon-preview-dark">T</span>
-            <span>黒</span>
-          </button>
-        </div>
-      `;
-      container.appendChild(iconCard);
-      iconCard.querySelectorAll(".ctm-icon-option").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const mode = btn.getAttribute("data-icon");
-          try {
-            window.AndroidTactBridge.setAppIcon(mode);
-          } catch (_) {
-            // 無視
-          }
-          renderNotifySettings(container);
+
+      if (isGlassMode) {
+        iconCard.innerHTML = `
+          <p class="ctm-settings-title">アプリアイコン</p>
+          <p class="ctm-settings-desc">スライドして白・黒を切り替えられます（ホーム画面への反映に数秒かかることがあります）。</p>
+          <div class="ctm-icon-slider ${currentIcon === "dark" ? "ctm-slider-dark" : ""}" id="ctm-icon-slider">
+            <div class="ctm-icon-slider-thumb"></div>
+            <button type="button" class="ctm-icon-slider-btn ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
+              <span class="ctm-icon-dot ctm-icon-preview-light">T</span>
+              <span>白（デフォルト）</span>
+            </button>
+            <button type="button" class="ctm-icon-slider-btn ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
+              <span class="ctm-icon-dot ctm-icon-preview-dark">T</span>
+              <span>黒</span>
+            </button>
+          </div>
+        `;
+        container.appendChild(iconCard);
+        const slider = iconCard.querySelector("#ctm-icon-slider");
+        iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mode = btn.getAttribute("data-icon");
+            slider.classList.toggle("ctm-slider-dark", mode === "dark");
+            iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((b) => {
+              b.classList.toggle("ctm-selected", b === btn);
+            });
+            try {
+              window.AndroidTactBridge.setAppIcon(mode);
+            } catch (_) {
+            }
+          });
         });
-      });
+      } else {
+        iconCard.innerHTML = `
+          <p class="ctm-settings-title">アプリアイコン</p>
+          <p class="ctm-settings-desc">ホーム画面のアイコンを白・黒から選べます（反映に数秒かかることがあります）。</p>
+          <div class="ctm-icon-option-row">
+            <button type="button" class="ctm-icon-option ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
+              <span class="ctm-icon-preview ctm-icon-preview-light">T</span>
+              <span>白（デフォルト）</span>
+            </button>
+            <button type="button" class="ctm-icon-option ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
+              <span class="ctm-icon-preview ctm-icon-preview-dark">T</span>
+              <span>黒</span>
+            </button>
+          </div>
+        `;
+        container.appendChild(iconCard);
+        iconCard.querySelectorAll(".ctm-icon-option").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mode = btn.getAttribute("data-icon");
+            try {
+              window.AndroidTactBridge.setAppIcon(mode);
+            } catch (_) {
+            }
+            renderNotifySettings(container);
+          });
+        });
+      }
     }
 
     // Android アプリ以外の環境（Userscript等）では通知設定セクションは省略
