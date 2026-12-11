@@ -1081,6 +1081,18 @@
   background: rgba(255, 255, 255, 0.18);
 }
 
+#ctm-fab.ctm-glass.ctm-dark.ctm-fab-danger {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.78), rgba(153, 27, 27, 0.62));
+  color: #ffffff;
+  border-color: rgba(254, 202, 202, 0.45);
+}
+
+#ctm-fab.ctm-glass.ctm-dark.ctm-fab-warning {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.80), rgba(194, 65, 12, 0.62));
+  color: #ffffff;
+  border-color: rgba(254, 215, 170, 0.45);
+}
+
 /* ボトムシート本体 (Liquid Glass) */
 #ctm-backdrop.ctm-glass-backdrop {
   background: rgba(15, 23, 42, 0.28);
@@ -1835,6 +1847,14 @@ html.ctm-page-dark .ctm-course-danger { background-color: #451215 !important; }
 html.ctm-page-dark .ctm-course-warning { background-color: #45230a !important; }
 html.ctm-page-dark .ctm-course-soon { background-color: #0e331c !important; }
 html.ctm-page-dark .ctm-course-normal { background-color: #132544 !important; }
+
+/* JS 自動検出で白背景要素をダーク化 */
+html.ctm-page-dark [data-ctm-auto-dark="1"] {
+  background-color: #1e2433 !important;
+  background-image: none !important;
+  color: #f3f4f6 !important;
+  border-color: #334155 !important;
+}
 
 /* =========================================================
    ダークモード時のボトムシート・モーダル内文字視認性の徹底強化

@@ -221,6 +221,55 @@
     sliderEl.addEventListener("touchcancel", finish);
   }
 
+  function isLightRgbBackground(bgStr) {
+    if (!bgStr || bgStr === "transparent") return false;
+    const m = bgStr.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/);
+    if (!m) return false;
+    const r = Number(m[1]);
+    const g = Number(m[2]);
+    const b = Number(m[3]);
+    const a = m[4] !== undefined ? Number(m[4]) : 1;
+    if (a < 0.35) return false;
+    // 白〜極薄グレー (RGB すべて 210 以上) を検出
+    return r >= 210 && g >= 210 && b >= 210;
+  }
+
+  function syncAutoDarkWhiteElements(isDark) {
+    if (!isDark) {
+      document.querySelectorAll('[data-ctm-auto-dark="1"]').forEach((el) => {
+        el.removeAttribute("data-ctm-auto-dark");
+      });
+      return;
+    }
+    const candidates = document.querySelectorAll(
+      "header, nav, section, article, aside, main, div, ul, li, a, button, span, table, thead, tbody, tr, td, th, fieldset, legend"
+    );
+    candidates.forEach((el) => {
+      if (
+        el.id === "ctm-fab" ||
+        el.id === "ctm-backdrop" ||
+        el.id === "ctm-sheet" ||
+        el.id === "ctm-news-backdrop" ||
+        el.id === "ctm-glass-backdrop" ||
+        el.closest("#ctm-fab, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop") ||
+        el.classList.contains("ctm-course-highlighted") ||
+        el.classList.contains("ctm-course-badge") ||
+        el.classList.contains("ctm-star-btn") ||
+        el.closest(".Mrphs-headerLogo")
+      ) {
+        return;
+      }
+      if (el.getAttribute("data-ctm-auto-dark") === "1") return;
+      try {
+        const bg = window.getComputedStyle(el).backgroundColor;
+        if (isLightRgbBackground(bg)) {
+          el.setAttribute("data-ctm-auto-dark", "1");
+        }
+      } catch (_) {
+      }
+    });
+  }
+
   function syncIframeDarkTheme(isDark) {
     const iframes = document.querySelectorAll("iframe");
     iframes.forEach((frame) => {
@@ -257,6 +306,7 @@
     // TACT ページ本体＆同一オリジン iframe（お知らせ・本日のメッセージ等）もダークモードに連動
     document.documentElement.classList.toggle("ctm-page-dark", isDark);
     syncIframeDarkTheme(isDark);
+    syncAutoDarkWhiteElements(isDark);
     const earlyDarkStyle = document.getElementById("ctm-early-dark");
     if (!isDark && earlyDarkStyle) {
       earlyDarkStyle.remove();
@@ -2473,7 +2523,9 @@
         const mode = state.notifySettings.themeMode || "auto";
         const prefersDark =
           window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        syncIframeDarkTheme(mode === "dark" || (mode === "auto" && prefersDark));
+        const isDarkNow = mode === "dark" || (mode === "auto" && prefersDark);
+        syncIframeDarkTheme(isDarkNow);
+        syncAutoDarkWhiteElements(isDarkNow);
       }, 150);
     });
     observer.observe(document.body, {
