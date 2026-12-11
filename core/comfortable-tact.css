@@ -1260,16 +1260,29 @@
   justify-content: center;
   gap: 8px;
   padding: 9px 10px;
-  border: none;
+  border: none !important;
   border-radius: 999px;
-  background: transparent;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
   color: var(--ctm-text-muted);
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  user-select: none;
+  -webkit-user-select: none;
   transition: color 0.2s ease;
+}
+
+.ctm-icon-slider-btn:hover,
+.ctm-icon-slider-btn:active,
+.ctm-icon-slider-btn:focus {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .ctm-icon-slider-btn.ctm-selected {
@@ -1293,18 +1306,26 @@
 }
 
 /* オフライン保存資料 長押しドラッグ中のスタイル */
+.ctm-pdf-card-draggable,
+.ctm-pdf-card-draggable * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
 .ctm-pdf-card-draggable {
   touch-action: pan-y;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
 .ctm-pdf-card-dragging {
   position: relative;
   z-index: 50;
-  transform: scale(1.03);
-  box-shadow: 0 14px 32px rgba(0, 44, 118, 0.28) !important;
-  opacity: 0.94;
+  box-shadow: 0 16px 36px rgba(0, 44, 118, 0.30) !important;
+  opacity: 0.96;
   touch-action: none;
+  transition: box-shadow 0.18s ease, opacity 0.18s ease !important;
+  will-change: transform;
 }
 
 .ctm-drag-hint {

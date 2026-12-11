@@ -1360,6 +1360,15 @@
       let pressTimer = null;
       let isDragging = false;
       let startY = 0;
+      let originY = 0;
+
+      // 長押し時のブラウザ標準メニュー（コピー／リンク共有）を完全防止
+      card.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+      });
+      card.addEventListener("dragstart", (e) => {
+        e.preventDefault();
+      });
 
       function cancelTimer() {
         if (pressTimer) {
@@ -1372,17 +1381,25 @@
         // ボタンや入力欄のタップはドラッグ開始しない
         if (target && target.closest("button, input, select")) return;
         startY = clientY;
+        originY = clientY;
         cancelTimer();
         pressTimer = setTimeout(() => {
           isDragging = true;
+          originY = startY;
           card.classList.add("ctm-pdf-card-dragging");
+          card.style.transform = "translateY(0px) scale(1.03)";
+          // 念のためテキスト選択をクリア
+          try {
+            if (window.getSelection) window.getSelection().removeAllRanges();
+          } catch (_) {
+          }
           if (navigator.vibrate) {
             try {
               navigator.vibrate(25);
             } catch (_) {
             }
           }
-        }, 340);
+        }, 320);
       }
 
       function onMove(clientY, e) {
@@ -1392,21 +1409,40 @@
         }
         if (e && e.cancelable) e.preventDefault();
 
-        const siblings = Array.from(groupEl.querySelectorAll(".ctm-pdf-card-draggable")).filter(
-          (el) => el !== card
-        );
-        for (const sib of siblings) {
-          const rect = sib.getBoundingClientRect();
-          const midY = rect.top + rect.height / 2;
-          if (clientY < midY) {
-            if (sib.previousElementSibling !== card) {
-              groupEl.insertBefore(card, sib);
-            }
+        let dy = clientY - originY;
+        card.style.transform = `translateY(${dy}px) scale(1.03)`;
+
+        const cardRect = card.getBoundingClientRect();
+        const cardCenterY = cardRect.top + cardRect.height / 2;
+
+        // 上のカードと入れ替え判定
+        const prev = card.previousElementSibling;
+        if (prev && prev.classList.contains("ctm-pdf-card-draggable")) {
+          const prevRect = prev.getBoundingClientRect();
+          if (cardCenterY < prevRect.top + prevRect.height / 2) {
+            const beforeTop = card.getBoundingClientRect().top;
+            groupEl.insertBefore(card, prev);
+            const afterTop = card.getBoundingClientRect().top;
+            // DOM 移動分の座標差を originY に吸収し、指から 1px もジャンプさせない
+            originY += afterTop - beforeTop;
+            dy = clientY - originY;
+            card.style.transform = `translateY(${dy}px) scale(1.03)`;
             return;
           }
         }
-        if (groupEl.lastElementChild !== card) {
-          groupEl.appendChild(card);
+
+        // 下のカードと入れ替え判定
+        const next = card.nextElementSibling;
+        if (next && next.classList.contains("ctm-pdf-card-draggable")) {
+          const nextRect = next.getBoundingClientRect();
+          if (cardCenterY > nextRect.top + nextRect.height / 2) {
+            const beforeTop = card.getBoundingClientRect().top;
+            groupEl.insertBefore(next, card);
+            const afterTop = card.getBoundingClientRect().top;
+            originY += afterTop - beforeTop;
+            dy = clientY - originY;
+            card.style.transform = `translateY(${dy}px) scale(1.03)`;
+          }
         }
       }
 
@@ -1415,6 +1451,7 @@
         if (!isDragging) return;
         isDragging = false;
         card.classList.remove("ctm-pdf-card-dragging");
+        card.style.transform = "";
         card.setAttribute("data-ctm-just-dragged", "1");
         setTimeout(() => card.removeAttribute("data-ctm-just-dragged"), 250);
         persistCurrentPdfOrder();
