@@ -120,6 +120,7 @@
     updateCheckedOnce: false,
     updateStatusText: "",
     selectedPdfFolder: "__ALL__",
+    collapsedPdfFolders: {}, // { [folderName]: true }
     editingPdfFolderId: null,
     pdfSelectMode: false,
     selectedPdfIds: {},
@@ -166,6 +167,57 @@
         .map((n) => Number(n))
         .filter((n) => Number.isFinite(n) && n > 0),
     };
+  }
+
+  // 2択ガラススライダーの左右ドラッグ操作ヘルパー（タップとドラッグの両方に対応）
+  function attachGlassSliderGesture(sliderEl, thumbEl, getIndex, onPreviewIndex, onCommitIndex) {
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startRatio = 0;
+    let currentRatio = 0;
+
+    sliderEl.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      dragging = true;
+      moved = false;
+      startX = e.touches[0].clientX;
+      startRatio = getIndex() === 1 ? 1 : 0;
+      currentRatio = startRatio;
+      thumbEl.style.transition = "none";
+    }, { passive: true });
+
+    sliderEl.addEventListener("touchmove", (e) => {
+      if (!dragging || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      if (Math.abs(dx) > 6) {
+        moved = true;
+        if (e.cancelable) e.preventDefault();
+      }
+      if (!moved) return;
+      const halfWidth = Math.max(40, (sliderEl.clientWidth - 8) / 2);
+      currentRatio = Math.max(0, Math.min(1, startRatio + dx / halfWidth));
+      thumbEl.style.transform = `translateX(${currentRatio * 100}%)`;
+      if (typeof onPreviewIndex === "function") {
+        onPreviewIndex(currentRatio >= 0.5 ? 1 : 0);
+      }
+    }, { passive: false });
+
+    const finish = () => {
+      if (!dragging) return;
+      dragging = false;
+      thumbEl.style.transition = "";
+      thumbEl.style.transform = "";
+      if (moved) {
+        sliderEl.setAttribute("data-ctm-just-slid", "1");
+        setTimeout(() => sliderEl.removeAttribute("data-ctm-just-slid"), 220);
+        const nextIdx = currentRatio >= 0.5 ? 1 : 0;
+        onCommitIndex(nextIdx);
+      }
+    };
+
+    sliderEl.addEventListener("touchend", finish);
+    sliderEl.addEventListener("touchcancel", finish);
   }
 
   function applyTheme() {
@@ -1224,39 +1276,6 @@
       return a.localeCompare(b, "ja");
     });
 
-    if (state.selectedPdfFolder !== "__ALL__" && !folderCounts.has(state.selectedPdfFolder)) {
-      state.selectedPdfFolder = "__ALL__";
-    }
-
-    // 上部フォルダ絞り込みチップ
-    const folderBar = document.createElement("div");
-    folderBar.className = "ctm-folder-bar";
-
-    const allChip = document.createElement("button");
-    allChip.type = "button";
-    allChip.className = `ctm-chip${state.selectedPdfFolder === "__ALL__" ? " ctm-chip-on" : ""}`;
-    allChip.textContent = `すべて (${list.length})`;
-    allChip.addEventListener("click", () => {
-      state.selectedPdfFolder = "__ALL__";
-      state.editingPdfFolderId = null;
-      renderFavoritePdfs(container);
-    });
-    folderBar.appendChild(allChip);
-
-    folderNames.forEach((fname) => {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = `ctm-chip${state.selectedPdfFolder === fname ? " ctm-chip-on" : ""}`;
-      chip.textContent = `📁 ${fname} (${folderCounts.get(fname)})`;
-      chip.addEventListener("click", () => {
-        state.selectedPdfFolder = fname;
-        state.editingPdfFolderId = null;
-        renderFavoritePdfs(container);
-      });
-      folderBar.appendChild(chip);
-    });
-    container.appendChild(folderBar);
-
     // 移動先の候補リスト（既存フォルダ＋現在受講中の講義名）
     const candidateFolders = Array.from(
       new Set([
@@ -1266,13 +1285,12 @@
       ])
     ).sort((a, b) => (a === "未分類" ? 1 : b === "未分類" ? -1 : a.localeCompare(b, "ja")));
 
-    const targetFolders =
-      state.selectedPdfFolder === "__ALL__" ? folderNames : [state.selectedPdfFolder];
+    const targetFolders = folderNames;
 
-    // 現在表示対象の資料一覧を算出（一括選択用）
+    // 現在表示対象（展開中フォルダ）の資料一覧を算出（一括選択用）
     const visibleItems = list.filter((it) => {
       const f = (it.folderName || "未分類").trim() || "未分類";
-      return targetFolders.includes(f);
+      return !state.collapsedPdfFolders[f];
     });
 
     // すでに存在しない ID を選択状態から掃除
@@ -1602,10 +1620,28 @@
       const itemsInFolder = list.filter((it) => ((it.folderName || "未分類").trim() || "未分類") === fname);
       if (itemsInFolder.length === 0) return;
 
-      const heading = document.createElement("div");
-      heading.className = "ctm-folder-heading";
-      heading.textContent = `📁 ${fname} (${itemsInFolder.length})`;
+      const isCollapsed = Boolean(state.collapsedPdfFolders[fname]);
+      const heading = document.createElement("button");
+      heading.type = "button";
+      heading.className = `ctm-folder-heading${isCollapsed ? " ctm-collapsed" : ""}`;
+      heading.innerHTML = `
+        <span class="ctm-folder-heading-left">
+          <span>📁</span>
+          <span>${fname} (${itemsInFolder.length})</span>
+        </span>
+        <span class="ctm-folder-chevron">▼</span>
+      `;
+      heading.addEventListener("click", () => {
+        if (state.collapsedPdfFolders[fname]) {
+          delete state.collapsedPdfFolders[fname];
+        } else {
+          state.collapsedPdfFolders[fname] = true;
+        }
+        renderFavoritePdfs(container);
+      });
       container.appendChild(heading);
+
+      if (isCollapsed) return;
 
       const groupEl = document.createElement("div");
       groupEl.className = "ctm-folder-group";
@@ -1867,17 +1903,41 @@
         `;
         container.appendChild(iconCard);
         const slider = iconCard.querySelector("#ctm-icon-slider");
+        const thumb = slider.querySelector(".ctm-icon-slider-thumb");
+        let activeIconMode = currentIcon;
+
+        const applyIconVisual = (mode) => {
+          slider.classList.toggle("ctm-slider-dark", mode === "dark");
+          iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((b) => {
+            b.classList.toggle("ctm-selected", b.getAttribute("data-icon") === mode);
+          });
+        };
+
+        const commitIconMode = (mode) => {
+          activeIconMode = mode;
+          applyIconVisual(mode);
+          try {
+            window.AndroidTactBridge.setAppIcon(mode);
+          } catch (_) {
+          }
+        };
+
+        attachGlassSliderGesture(
+          slider,
+          thumb,
+          () => (activeIconMode === "dark" ? 1 : 0),
+          (idx) => applyIconVisual(idx === 1 ? "dark" : "light"),
+          (idx) => {
+            const nextMode = idx === 1 ? "dark" : "light";
+            if (nextMode !== activeIconMode) commitIconMode(nextMode);
+            else applyIconVisual(activeIconMode);
+          }
+        );
+
         iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
-            const mode = btn.getAttribute("data-icon");
-            slider.classList.toggle("ctm-slider-dark", mode === "dark");
-            iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((b) => {
-              b.classList.toggle("ctm-selected", b === btn);
-            });
-            try {
-              window.AndroidTactBridge.setAppIcon(mode);
-            } catch (_) {
-            }
+            if (slider.getAttribute("data-ctm-just-slid") === "1") return;
+            commitIconMode(btn.getAttribute("data-icon"));
           });
         });
       } else {
@@ -2426,8 +2486,9 @@
     }
 
     const slider = backdrop.querySelector("#ctm-glass-toggle-slider");
-    const syncSliderVisual = () => {
-      const isOn = Boolean(state.notifySettings.liquidGlassEnabled);
+    const thumb = slider.querySelector(".ctm-glass-toggle-thumb");
+    const syncSliderVisual = (overrideOn) => {
+      const isOn = typeof overrideOn === "boolean" ? overrideOn : Boolean(state.notifySettings.liquidGlassEnabled);
       slider.classList.toggle("ctm-state-on", isOn);
       slider.classList.toggle("ctm-state-off", !isOn);
       slider.querySelectorAll(".ctm-glass-toggle-btn").forEach((b) => {
@@ -2437,16 +2498,31 @@
     };
     syncSliderVisual();
 
+    const commitGlassState = (nextOn) => {
+      state.notifySettings.liquidGlassEnabled = nextOn;
+      saveNotifySettings();
+      applyTheme();
+      syncSliderVisual();
+      if (settingsContainer && state.activeTab === "settings") {
+        renderNotifySettings(settingsContainer);
+      }
+    };
+
+    if (!slider.getAttribute("data-ctm-gesture-bound")) {
+      slider.setAttribute("data-ctm-gesture-bound", "1");
+      attachGlassSliderGesture(
+        slider,
+        thumb,
+        () => (state.notifySettings.liquidGlassEnabled ? 0 : 1),
+        (idx) => syncSliderVisual(idx === 0),
+        (idx) => commitGlassState(idx === 0)
+      );
+    }
+
     slider.querySelectorAll(".ctm-glass-toggle-btn").forEach((btn) => {
       btn.onclick = () => {
-        const nextOn = btn.getAttribute("data-val") === "on";
-        state.notifySettings.liquidGlassEnabled = nextOn;
-        saveNotifySettings();
-        applyTheme();
-        syncSliderVisual();
-        if (settingsContainer && state.activeTab === "settings") {
-          renderNotifySettings(settingsContainer);
-        }
+        if (slider.getAttribute("data-ctm-just-slid") === "1") return;
+        commitGlassState(btn.getAttribute("data-val") === "on");
       };
     });
 
