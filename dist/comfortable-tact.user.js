@@ -921,6 +921,19 @@
     });
   }
 
+  function syncNativeOverlayState() {
+    if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.setOverlayOpen !== "function") {
+      return;
+    }
+    const newsOpen = Boolean(
+      document.getElementById("ctm-news-backdrop")?.classList.contains("ctm-open")
+    );
+    try {
+      window.AndroidTactBridge.setOverlayOpen(Boolean(state.isOpen || newsOpen));
+    } catch (_) {
+    }
+  }
+
   function toggleSheet(open) {
     state.isOpen = open;
     const backdrop = document.getElementById("ctm-backdrop");
@@ -932,6 +945,7 @@
     }
     backdrop.classList.toggle("ctm-open", open);
     sheet.classList.toggle("ctm-open", open);
+    syncNativeOverlayState();
     if (open) {
       renderTaskList();
       requestAnimationFrame(updateTabLens);
@@ -1493,6 +1507,8 @@
           originY = startY;
           card.classList.add("ctm-pdf-card-dragging");
           card.style.transform = "translateY(0px) scale(1.03)";
+          // ドラッグ中はリスト自体のスクロールを一時ロックし、上下どちらへも確実に動かせるようにする
+          container.style.overflowY = "hidden";
           // 念のためテキスト選択をクリア
           try {
             if (window.getSelection) window.getSelection().removeAllRanges();
@@ -1555,6 +1571,7 @@
         cancelTimer();
         if (!isDragging) return;
         isDragging = false;
+        container.style.overflowY = "";
         card.classList.remove("ctm-pdf-card-dragging");
         card.style.transform = "";
         card.setAttribute("data-ctm-just-dragged", "1");
@@ -2400,12 +2417,14 @@
     applyTheme();
     const backdrop = document.getElementById("ctm-news-backdrop");
     if (backdrop) backdrop.classList.add("ctm-open");
+    syncNativeOverlayState();
     markLatestNewsSeen();
   }
 
   function closeNewsModal() {
     const backdrop = document.getElementById("ctm-news-backdrop");
     if (backdrop) backdrop.classList.remove("ctm-open");
+    syncNativeOverlayState();
     markLatestNewsSeen();
   }
 

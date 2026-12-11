@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
     private var injectedScriptCache: String? = null
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var lastScheduledCount: Int = 0
+    private var isWebOverlayOpen: Boolean = false
     private val siteNameMap = mutableMapOf<String, String>()
     private val pdfSaveExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
 
@@ -486,9 +487,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupSwipeRefresh() {
-        // WebView が最上部にいるときだけ引っ張り更新を有効にする
+        // ボトムシートやお知らせが開いている間、または WebView が最上部以外のときは引っ張り更新を無効化
         swipeRefresh.setOnChildScrollUpCallback { _, _ ->
-            webView.scrollY > 0
+            isWebOverlayOpen || webView.scrollY > 0
         }
         swipeRefresh.setOnRefreshListener {
             webView.reload()
@@ -652,6 +653,17 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun downloadAndInstallUpdate(downloadUrl: String, version: String) {
             AppUpdater.downloadAndInstall(this@MainActivity, downloadUrl, version)
+        }
+
+        @JavascriptInterface
+        fun setOverlayOpen(open: Boolean) {
+            isWebOverlayOpen = open
+            runOnUiThread {
+                swipeRefresh.isEnabled = !open
+                if (open && swipeRefresh.isRefreshing) {
+                    swipeRefresh.isRefreshing = false
+                }
+            }
         }
 
         @JavascriptInterface
