@@ -778,8 +778,10 @@
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-label", "TACT 課題・小テスト一覧");
     sheet.innerHTML = `
-      <div class="ctm-sheet-handle"></div>
-      <div class="ctm-sheet-header">
+      <div class="ctm-sheet-handle-area" id="ctm-sheet-handle-area">
+        <div class="ctm-sheet-handle"></div>
+      </div>
+      <div class="ctm-sheet-header" id="ctm-sheet-header">
         <div class="ctm-sheet-title-wrap">
           <h2 class="ctm-sheet-title">課題・小テスト一覧</h2>
           <span class="ctm-sheet-updated" id="ctm-updated-label">読み込み待機中</span>
@@ -808,6 +810,7 @@
     document.getElementById("ctm-close-btn").addEventListener("click", () => toggleSheet(false));
     document.getElementById("ctm-refresh-btn").addEventListener("click", () => loadAllData(true));
     document.getElementById("ctm-news-btn").addEventListener("click", () => openNewsModal(0));
+    setupSheetHandleDrag(sheet);
     document.getElementById("ctm-tabs").addEventListener("click", (e) => {
       const btn = e.target.closest(".ctm-tab");
       if (!btn) return;
@@ -820,11 +823,103 @@
     });
   }
 
+  function setupSheetHandleDrag(sheet) {
+    const handleArea = document.getElementById("ctm-sheet-handle-area");
+    const header = document.getElementById("ctm-sheet-header");
+    const dragTargets = [handleArea, header].filter(Boolean);
+    if (dragTargets.length === 0) return;
+
+    let dragging = false;
+    let startY = 0;
+    let startHeight = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velocityY = 0;
+
+    function onStart(clientY, target) {
+      if (target && target.closest("button, a, input, select")) return;
+      dragging = true;
+      startY = clientY;
+      lastY = clientY;
+      lastTime = Date.now();
+      velocityY = 0;
+      startHeight = sheet.getBoundingClientRect().height;
+      sheet.classList.add("ctm-sheet-dragging");
+    }
+
+    function onMove(clientY, e) {
+      if (!dragging) return;
+      if (e && e.cancelable) e.preventDefault();
+
+      const now = Date.now();
+      const dt = Math.max(1, now - lastTime);
+      velocityY = (clientY - lastY) / dt; // px/ms（下向きが正）
+      lastY = clientY;
+      lastTime = now;
+
+      const vh = window.innerHeight || 700;
+      const maxH = Math.round(vh * 0.92);
+      const minSnapH = Math.round(vh * 0.34);
+      const deltaY = clientY - startY;
+      const desiredH = startHeight - deltaY;
+
+      if (desiredH >= minSnapH) {
+        // 通常の高さリサイズ（34vh 〜 92vh）
+        const clampedH = Math.min(maxH, desiredH);
+        sheet.style.height = `${clampedH}px`;
+        sheet.style.transform = "translateY(0px)";
+      } else {
+        // 最小高さを下回ったらそのまま画面下へスライドして閉じる準備
+        sheet.style.height = `${minSnapH}px`;
+        const pushDown = Math.max(0, minSnapH - desiredH);
+        sheet.style.transform = `translateY(${pushDown}px)`;
+      }
+    }
+
+    function onEnd() {
+      if (!dragging) return;
+      dragging = false;
+      sheet.classList.remove("ctm-sheet-dragging");
+
+      const vh = window.innerHeight || 700;
+      const rect = sheet.getBoundingClientRect();
+      const visibleHeight = vh - rect.top;
+
+      // 画面下側（28vh 未満）まで下げた、または下方向に勢いよくスワイプしたら閉じる
+      if (visibleHeight < vh * 0.28 || (velocityY > 0.65 && lastY - startY > 60)) {
+        sheet.style.transform = "";
+        toggleSheet(false);
+      } else {
+        // 現在の高さでピタッと留める
+        const clampedH = Math.min(Math.round(vh * 0.92), Math.max(Math.round(vh * 0.38), Math.round(visibleHeight)));
+        sheet.style.height = `${clampedH}px`;
+        sheet.style.transform = "";
+      }
+    }
+
+    dragTargets.forEach((el) => {
+      el.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        onStart(e.touches[0].clientY, e.target);
+      }, { passive: true });
+      el.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        onMove(e.touches[0].clientY, e);
+      }, { passive: false });
+      el.addEventListener("touchend", onEnd);
+      el.addEventListener("touchcancel", onEnd);
+    });
+  }
+
   function toggleSheet(open) {
     state.isOpen = open;
     const backdrop = document.getElementById("ctm-backdrop");
     const sheet = document.getElementById("ctm-sheet");
     if (!backdrop || !sheet) return;
+    if (open) {
+      sheet.style.height = "78vh";
+      sheet.style.transform = "";
+    }
     backdrop.classList.toggle("ctm-open", open);
     sheet.classList.toggle("ctm-open", open);
     if (open) {
