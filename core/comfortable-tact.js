@@ -221,6 +221,32 @@
     sliderEl.addEventListener("touchcancel", finish);
   }
 
+  function syncIframeDarkTheme(isDark) {
+    const iframes = document.querySelectorAll("iframe");
+    iframes.forEach((frame) => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.documentElement) return;
+        let styleEl = doc.getElementById("ctm-iframe-dark-style");
+        if (isDark) {
+          if (!styleEl) {
+            styleEl = doc.createElement("style");
+            styleEl.id = "ctm-iframe-dark-style";
+            styleEl.textContent =
+              "html,body,.portletBody,div,table,tr,td,th{background-color:#1a1f2b!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
+              "a{color:#93c5fd!important;}" +
+              "input,textarea,select,button{background-color:#263042!important;color:#f8fafc!important;border-color:#475569!important;}";
+            (doc.head || doc.documentElement).appendChild(styleEl);
+          }
+        } else if (styleEl) {
+          styleEl.remove();
+        }
+      } catch (_) {
+        // クロスオリジン iframe はスキップ
+      }
+    });
+  }
+
   function applyTheme() {
     const mode = state.notifySettings.themeMode || "auto";
     const prefersDark =
@@ -228,8 +254,9 @@
     const isGlass = Boolean(state.notifySettings.liquidGlassEnabled);
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
 
-    // TACT ページ本体もダークモードに連動（ネイティブ側にも伝えて白フラッシュを防止）
+    // TACT ページ本体＆同一オリジン iframe（お知らせ・本日のメッセージ等）もダークモードに連動
     document.documentElement.classList.toggle("ctm-page-dark", isDark);
+    syncIframeDarkTheme(isDark);
     const earlyDarkStyle = document.getElementById("ctm-early-dark");
     if (!isDark && earlyDarkStyle) {
       earlyDarkStyle.remove();
@@ -2443,6 +2470,10 @@
       timer = setTimeout(() => {
         highlightCourseLists();
         injectResourceStarButtons();
+        const mode = state.notifySettings.themeMode || "auto";
+        const prefersDark =
+          window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        syncIframeDarkTheme(mode === "dark" || (mode === "auto" && prefersDark));
       }, 150);
     });
     observer.observe(document.body, {

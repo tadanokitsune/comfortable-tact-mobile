@@ -1659,14 +1659,37 @@ html.ctm-page-dark .Mrphs-toolsNav__menuitem {
   color: #e5e7eb !important;
 }
 
-/* モバイルの講義サイト一覧ドロワー・カード・テーブル */
+/* モバイルの講義サイト一覧ドロワー・上部ナビ・タブ・カード・テーブル */
+html.ctm-page-dark .Mrphs-mainHeader,
+html.ctm-page-dark .Mrphs-sitesNav,
+html.ctm-page-dark .Mrphs-sitesNav__menu,
+html.ctm-page-dark #linkNav,
+html.ctm-page-dark .Mrphs-skipNav__menu,
+html.ctm-page-dark .Mrphs-skipNav__menuitem,
+html.ctm-page-dark .Mrphs-toolsNav__title--sites,
+html.ctm-page-dark .Mrphs-toolTitleNav,
+html.ctm-page-dark .Mrphs-toolTitleNav__title,
+html.ctm-page-dark .Mrphs-toolTitleNav__button_container,
+html.ctm-page-dark .view-all-sites-btn,
+html.ctm-page-dark #viewAllSites,
 html.ctm-page-dark #selectSiteModal,
+html.ctm-page-dark #selectSite,
+html.ctm-page-dark #otherSitesMenuWrap,
 html.ctm-page-dark .Mrphs-sitesNav__dropdown,
 html.ctm-page-dark #otherSitesCategorWrap,
 html.ctm-page-dark .fav-sites-entry,
 html.ctm-page-dark .otherSitesCategorList li,
 html.ctm-page-dark .Mrphs-siteHierarchy,
+html.ctm-page-dark .Mrphs-hierarchy--parent-sites,
+html.ctm-page-dark .Mrphs-hierarchy--tools,
+html.ctm-page-dark .nav-tabs,
+html.ctm-page-dark .nav-tabs > li > a,
+html.ctm-page-dark .nav-tabs > li.active > a,
+html.ctm-page-dark .otherSitesMenuTab,
+html.ctm-page-dark .otherSitesMenuTab.active,
+html.ctm-page-dark .tab-box,
 html.ctm-page-dark .panel,
+html.ctm-page-dark .panel-heading,
 html.ctm-page-dark .panel-body,
 html.ctm-page-dark .card,
 html.ctm-page-dark .table,
@@ -1680,10 +1703,58 @@ html.ctm-page-dark .listHier th,
 html.ctm-page-dark .navIntraTool,
 html.ctm-page-dark .instruction,
 html.ctm-page-dark .alertMessage,
-html.ctm-page-dark .information {
+html.ctm-page-dark .information,
+html.ctm-page-dark .Mrphs-container--sakai-motd,
+html.ctm-page-dark .Mrphs-container--sakai-iframe-site,
+html.ctm-page-dark .portletTitleWrap,
+html.ctm-page-dark .portletTitle {
   background-color: #1a1f2b !important;
+  background-image: none !important;
   color: #e5e7eb !important;
   border-color: #2d3748 !important;
+}
+
+/* 選択中タブ（講義サイト一覧 / お気に入り / オプション等）の視認性確保 */
+html.ctm-page-dark .nav-tabs > li.active > a,
+html.ctm-page-dark .otherSitesMenuTab.active,
+html.ctm-page-dark #selectSiteModal .active > a {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #3b82f6 !important;
+}
+
+/* 講義サイト一覧モーダル内のボタン（「設定」等）と右上の「×」ボタン */
+html.ctm-page-dark #selectSiteModal button,
+html.ctm-page-dark #selectSiteModal .button,
+html.ctm-page-dark .Mrphs-toolTitleNav button,
+html.ctm-page-dark .Mrphs-toolTitleNav a.button {
+  background-color: #263042 !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
+}
+
+html.ctm-page-dark #otherSiteCloseW,
+html.ctm-page-dark #otherSiteCloseW a,
+html.ctm-page-dark #otherSiteCloseW button,
+html.ctm-page-dark .otherSitesMenuClose,
+html.ctm-page-dark #selectSiteModal .close,
+html.ctm-page-dark #selectSiteModal .fa-times {
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+
+html.ctm-page-dark #otherSiteCloseW a,
+html.ctm-page-dark #otherSiteCloseW button,
+html.ctm-page-dark .otherSitesMenuClose {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  border-radius: 999px !important;
+  padding: 4px 8px !important;
+}
+
+/* 未お気に入りの☆アイコンも見やすく */
+html.ctm-page-dark .fav-sites-entry .fa-star-o,
+html.ctm-page-dark .otherSitesCategorList .fa-star-o {
+  color: #94a3b8 !important;
 }
 
 /* TACT 本体のリンク・見出し・入力欄（ボトムシート・モーダル外のみ） */
