@@ -1726,6 +1726,14 @@ html.ctm-page-dark #selectSiteModal .tab-btn.active {
 }
 
 /* 残っていた白パーツの一括ダーク化（講義サイト一覧ボタン・モーダルタブ・オプション・✎・設定ボタン） */
+html.ctm-page-dark .Mrphs-sitesNav *,
+html.ctm-page-dark #linkNav *,
+html.ctm-page-dark [class*="sitesNav"] button,
+html.ctm-page-dark [class*="sitesNav"] a,
+html.ctm-page-dark [class*="all-sites"],
+html.ctm-page-dark [class*="all-sites"] *,
+html.ctm-page-dark [id*="all-sites"],
+html.ctm-page-dark [id*="allSites"],
 html.ctm-page-dark .Mrphs-sitesNav__menuitem,
 html.ctm-page-dark .Mrphs-sitesNav__menuitem > a,
 html.ctm-page-dark .Mrphs-sitesNav__menuitem > button,
@@ -1733,6 +1741,7 @@ html.ctm-page-dark .view-all-sites-btn,
 html.ctm-page-dark #viewAllSites,
 html.ctm-page-dark [class*="allSites"],
 html.ctm-page-dark [id*="viewAllSites"],
+html.ctm-page-dark #selectSiteModal [role="tablist"] *,
 html.ctm-page-dark #selectSiteModal [role="tab"],
 html.ctm-page-dark #selectSiteModal .tab-btn,
 html.ctm-page-dark #selectSiteModal .tab-bar,
@@ -1751,6 +1760,17 @@ html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(
   background-image: none !important;
   color: #f8fafc !important;
   border-color: #475569 !important;
+}
+
+/* 選択中タブ（講義サイト一覧 / お気に入り / オプション等）を後出しで青ハイライト */
+html.ctm-page-dark .nav-tabs > li.active > a,
+html.ctm-page-dark .otherSitesMenuTab.active,
+html.ctm-page-dark #selectSiteModal .active > a,
+html.ctm-page-dark #selectSiteModal [role="tab"][aria-selected="true"],
+html.ctm-page-dark #selectSiteModal .tab-btn.active {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #3b82f6 !important;
 }
 
 /* 講義サイト一覧モーダル内のボタン（「設定」等）と右上の「×」ボタン */
