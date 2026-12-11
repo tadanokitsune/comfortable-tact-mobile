@@ -1859,6 +1859,39 @@ html.ctm-page-dark [data-ctm-auto-dark="1"] {
 /* =========================================================
    ダークモード時のボトムシート・モーダル内文字視認性の徹底強化
    ========================================================= */
+/* 通常ダークモード時のボタン・タブ・チップ・カード背景を TACT 標準 button スタイルから保護 */
+#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-icon-btn,
+#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-tab:not(.ctm-active),
+#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-chip:not(.ctm-chip-on),
+#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-icon-option:not(.ctm-selected),
+#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-folder-heading,
+#ctm-glass-modal.ctm-dark:not(.ctm-glass) .ctm-icon-btn,
+#ctm-news-modal.ctm-dark:not(.ctm-glass) .ctm-news-nav-item:not(.ctm-active) {
+  background-color: #1f2937 !important;
+  background-image: none !important;
+  border-color: #374151 !important;
+  box-shadow: none !important;
+}
+
+#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-tab.ctm-active {
+  background-color: #2563eb !important;
+  background-image: none !important;
+  border-color: #3b82f6 !important;
+}
+
+#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-chip.ctm-chip-on {
+  background-color: #1e3a8a !important;
+  background-image: none !important;
+  border-color: #60a5fa !important;
+  color: #dbeafe !important;
+}
+
+#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-icon-option.ctm-selected {
+  background-color: rgba(59, 130, 246, 0.20) !important;
+  background-image: none !important;
+  border-color: #3b82f6 !important;
+}
+
 #ctm-sheet.ctm-dark .ctm-sheet-title,
 #ctm-sheet.ctm-dark .ctm-task-title,
 #ctm-sheet.ctm-dark .ctm-settings-title,
