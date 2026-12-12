@@ -86,13 +86,14 @@
   };
 
   // ビルド時に CSS が埋め込まれるプレースホルダ（単体実行時は外部 CSS を利用）
-  const INJECTED_CSS = "/* Comfortable TACT Mobile - スタイル定義 */\n:root {\n  --ctm-danger: #d32f2f;\n  --ctm-danger-bg: #ffebee;\n  --ctm-warning: #ef6c00;\n  --ctm-warning-bg: #fff3e0;\n  --ctm-soon: #2e7d32;\n  --ctm-soon-bg: #e8f5e9;\n  --ctm-normal: #1565c0;\n  --ctm-normal-bg: #e3f2fd;\n  --ctm-surface: #ffffff;\n  --ctm-surface-sub: #f6f8fa;\n  --ctm-text: #1f2937;\n  --ctm-text-muted: #6b7280;\n  --ctm-border: #e5e7eb;\n  --ctm-primary: #1a56db;\n  --ctm-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);\n}\n\n/* =========================================================\n   科目一覧（モバイルドロワー・ナビバー）の色付けスタイル\n   ========================================================= */\n.ctm-course-highlighted {\n  position: relative !important;\n  transition: background-color 0.2s ease, border-color 0.2s ease !important;\n  border-left: 5px solid transparent !important;\n}\n\n.ctm-course-danger {\n  background-color: var(--ctm-danger-bg) !important;\n  border-left-color: var(--ctm-danger) !important;\n}\n\n.ctm-course-warning {\n  background-color: var(--ctm-warning-bg) !important;\n  border-left-color: var(--ctm-warning) !important;\n}\n\n.ctm-course-soon {\n  background-color: var(--ctm-soon-bg) !important;\n  border-left-color: var(--ctm-soon) !important;\n}\n\n.ctm-course-normal {\n  background-color: var(--ctm-normal-bg) !important;\n  border-left-color: var(--ctm-normal) !important;\n}\n\n/* 科目名の横に付ける締切バッジ */\n.ctm-course-badge {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  margin-left: 6px;\n  padding: 1px 6px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  line-height: 1.4;\n  vertical-align: middle;\n  color: #ffffff !important;\n  white-space: nowrap;\n}\n\n.ctm-course-badge.ctm-level-danger { background-color: var(--ctm-danger); }\n.ctm-course-badge.ctm-level-warning { background-color: var(--ctm-warning); }\n.ctm-course-badge.ctm-level-soon { background-color: var(--ctm-soon); }\n.ctm-course-badge.ctm-level-normal { background-color: var(--ctm-normal); }\n\n/* =========================================================\n   フローティングボタン (FAB)\n   ========================================================= */\n#ctm-fab {\n  position: fixed;\n  right: 16px;\n  bottom: calc(18px + env(safe-area-inset-bottom, 0px));\n  z-index: 2147483000;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 12px 16px;\n  border: none;\n  border-radius: 999px;\n  background: var(--ctm-primary);\n  color: #ffffff;\n  font-family: -apple-system, BlinkMacSystemFont, \"Hiragino Sans\", \"Noto Sans JP\", sans-serif;\n  font-size: 14px;\n  font-weight: 700;\n  box-shadow: var(--ctm-shadow);\n  cursor: pointer;\n  touch-action: manipulation;\n  -webkit-tap-highlight-color: transparent;\n  transition: transform 0.15s ease, background-color 0.2s ease;\n}\n\n#ctm-fab:active {\n  transform: scale(0.95);\n}\n\n#ctm-fab.ctm-fab-danger { background: var(--ctm-danger); }\n#ctm-fab.ctm-fab-warning { background: var(--ctm-warning); }\n\n#ctm-fab-count {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 22px;\n  height: 22px;\n  padding: 0 6px;\n  border-radius: 999px;\n  background: rgba(255, 255, 255, 0.22);\n  font-size: 12px;\n  font-weight: 800;\n}\n\n/* =========================================================\n   ボトムシート（課題一覧モーダル）\n   ========================================================= */\n#ctm-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483001;\n  background: rgba(15, 23, 42, 0.5);\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.22s ease;\n}\n\n#ctm-backdrop.ctm-open {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n#ctm-sheet {\n  position: fixed;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  z-index: 2147483002;\n  max-height: 84vh;\n  display: flex;\n  flex-direction: column;\n  background: var(--ctm-surface);\n  color: var(--ctm-text);\n  border-radius: 18px 18px 0 0;\n  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.24);\n  font-family: -apple-system, BlinkMacSystemFont, \"Hiragino Sans\", \"Noto Sans JP\", sans-serif;\n  transform: translateY(105%);\n  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);\n  padding-bottom: env(safe-area-inset-bottom, 0px);\n}\n\n#ctm-sheet.ctm-open {\n  transform: translateY(0);\n}\n\n.ctm-sheet-handle {\n  width: 40px;\n  height: 4px;\n  border-radius: 999px;\n  background: #d1d5db;\n  margin: 10px auto 4px;\n  flex-shrink: 0;\n}\n\n.ctm-sheet-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 16px 10px;\n  border-bottom: 1px solid var(--ctm-border);\n  flex-shrink: 0;\n}\n\n.ctm-sheet-title-wrap {\n  display: flex;\n  flex-direction: column;\n}\n\n.ctm-sheet-title {\n  font-size: 16px;\n  font-weight: 800;\n  margin: 0;\n  color: var(--ctm-text);\n}\n\n.ctm-sheet-updated {\n  font-size: 11px;\n  color: var(--ctm-text-muted);\n  margin-top: 2px;\n}\n\n.ctm-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.ctm-icon-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 6px 10px;\n  border: 1px solid var(--ctm-border);\n  border-radius: 8px;\n  background: var(--ctm-surface-sub);\n  color: var(--ctm-text);\n  font-size: 12px;\n  font-weight: 600;\n  cursor: pointer;\n}\n\n.ctm-icon-btn:active {\n  background: #e5e7eb;\n}\n\n/* フィルタタブ */\n.ctm-tabs {\n  display: flex;\n  gap: 6px;\n  padding: 10px 16px;\n  overflow-x: auto;\n  border-bottom: 1px solid var(--ctm-border);\n  flex-shrink: 0;\n  -webkit-overflow-scrolling: touch;\n}\n\n.ctm-tab {\n  padding: 6px 12px;\n  border-radius: 999px;\n  border: 1px solid var(--ctm-border);\n  background: var(--ctm-surface);\n  color: var(--ctm-text-muted);\n  font-size: 12px;\n  font-weight: 700;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.ctm-tab.ctm-active {\n  background: var(--ctm-primary);\n  border-color: var(--ctm-primary);\n  color: #ffffff;\n}\n\n/* タスクリスト本体 */\n.ctm-list {\n  flex: 1;\n  overflow-y: auto;\n  padding: 12px 16px 20px;\n  background: var(--ctm-surface-sub);\n  -webkit-overflow-scrolling: touch;\n}\n\n.ctm-card {\n  display: flex;\n  align-items: flex-start;\n  gap: 10px;\n  padding: 12px;\n  margin-bottom: 10px;\n  border-radius: 12px;\n  background: var(--ctm-surface);\n  border: 1px solid var(--ctm-border);\n  border-left: 5px solid var(--ctm-normal);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);\n}\n\n.ctm-card.ctm-level-danger { border-left-color: var(--ctm-danger); }\n.ctm-card.ctm-level-warning { border-left-color: var(--ctm-warning); }\n.ctm-card.ctm-level-soon { border-left-color: var(--ctm-soon); }\n.ctm-card.ctm-level-normal { border-left-color: var(--ctm-normal); }\n.ctm-card.ctm-card-done {\n  opacity: 0.6;\n  border-left-color: #9ca3af;\n}\n\n.ctm-check {\n  width: 20px;\n  height: 20px;\n  margin-top: 2px;\n  accent-color: var(--ctm-primary);\n  flex-shrink: 0;\n  cursor: pointer;\n}\n\n.ctm-card-body {\n  flex: 1;\n  min-width: 0;\n}\n\n.ctm-card-meta {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 6px;\n  margin-bottom: 4px;\n}\n\n.ctm-type-pill {\n  font-size: 10px;\n  font-weight: 800;\n  padding: 2px 6px;\n  border-radius: 4px;\n  background: #e0e7ff;\n  color: #3730a3;\n}\n\n.ctm-type-pill.ctm-type-quiz {\n  background: #fce7f3;\n  color: #9d174d;\n}\n\n.ctm-type-pill.ctm-type-submitted {\n  background: #dcfce7;\n  color: #166534;\n}\n\n.ctm-course-name {\n  font-size: 12px;\n  font-weight: 700;\n  color: var(--ctm-text-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 100%;\n}\n\n.ctm-task-title {\n  display: block;\n  font-size: 14px;\n  font-weight: 700;\n  color: var(--ctm-text);\n  text-decoration: none;\n  margin-bottom: 6px;\n  word-break: break-word;\n}\n\n.ctm-card-done .ctm-task-title {\n  text-decoration: line-through;\n}\n\n.ctm-due-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  font-size: 12px;\n}\n\n.ctm-due-date {\n  color: var(--ctm-text-muted);\n}\n\n.ctm-remain {\n  font-weight: 800;\n  padding: 2px 8px;\n  border-radius: 999px;\n  font-size: 11px;\n}\n\n.ctm-remain.ctm-level-danger { background: var(--ctm-danger-bg); color: var(--ctm-danger); }\n.ctm-remain.ctm-level-warning { background: var(--ctm-warning-bg); color: var(--ctm-warning); }\n.ctm-remain.ctm-level-soon { background: var(--ctm-soon-bg); color: var(--ctm-soon); }\n.ctm-remain.ctm-level-normal { background: var(--ctm-normal-bg); color: var(--ctm-normal); }\n\n.ctm-empty {\n  text-align: center;\n  padding: 36px 16px;\n  color: var(--ctm-text-muted);\n  font-size: 14px;\n}\n\n.ctm-status-bar {\n  padding: 8px 16px;\n  font-size: 12px;\n  background: #eff6ff;\n  color: #1e40af;\n  border-bottom: 1px solid #bfdbfe;\n  display: none;\n}\n\n.ctm-status-bar.ctm-visible {\n  display: block;\n}\n\n/* =========================================================\n   通知設定パネル\n   ========================================================= */\n.ctm-settings-card {\n  background: var(--ctm-surface);\n  border: 1px solid var(--ctm-border);\n  border-radius: 12px;\n  padding: 14px;\n  margin-bottom: 12px;\n}\n\n.ctm-settings-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.ctm-settings-title {\n  font-size: 14px;\n  font-weight: 800;\n  color: var(--ctm-text);\n  margin: 0 0 4px;\n}\n\n.ctm-settings-desc {\n  font-size: 12px;\n  color: var(--ctm-text-muted);\n  margin: 0;\n}\n\n.ctm-chip-grid {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  margin-top: 10px;\n}\n\n.ctm-chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 7px 12px;\n  border-radius: 999px;\n  border: 1px solid var(--ctm-border);\n  background: var(--ctm-surface-sub);\n  color: var(--ctm-text);\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-chip.ctm-chip-on {\n  background: #dbeafe;\n  border-color: var(--ctm-primary);\n  color: var(--ctm-primary);\n}\n\n.ctm-chip-remove {\n  font-size: 13px;\n  font-weight: 800;\n  margin-left: 2px;\n  opacity: 0.75;\n}\n\n.ctm-custom-form {\n  display: flex;\n  gap: 8px;\n  margin-top: 10px;\n}\n\n.ctm-input,\n.ctm-select {\n  padding: 8px 10px;\n  border: 1px solid var(--ctm-border);\n  border-radius: 8px;\n  font-size: 13px;\n  background: var(--ctm-surface);\n  color: var(--ctm-text);\n}\n\n.ctm-input {\n  width: 84px;\n}\n\n.ctm-primary-btn {\n  padding: 8px 14px;\n  border: none;\n  border-radius: 8px;\n  background: var(--ctm-primary);\n  color: #ffffff;\n  font-size: 13px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-primary-btn:active {\n  opacity: 0.85;\n}\n\n.ctm-perm-banner {\n  background: #fff7ed;\n  border: 1px solid #fdba74;\n  border-left: 5px solid var(--ctm-warning);\n  border-radius: 12px;\n  padding: 12px 14px;\n  margin-bottom: 12px;\n}\n\n.ctm-perm-banner-title {\n  font-size: 13px;\n  font-weight: 800;\n  color: #9a3412;\n  margin: 0 0 4px;\n}\n\n.ctm-perm-banner-desc {\n  font-size: 12px;\n  color: #7c2d12;\n  margin: 0 0 10px;\n  line-height: 1.45;\n}\n\n.ctm-warn-btn {\n  padding: 8px 14px;\n  border: none;\n  border-radius: 8px;\n  background: var(--ctm-warning);\n  color: #ffffff;\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-warn-btn:active {\n  opacity: 0.85;\n}\n\n/* =========================================================\n   ダークモード (ボトムシート全体)\n   ========================================================= */\n#ctm-sheet.ctm-dark {\n  --ctm-surface: #111827;\n  --ctm-surface-sub: #1f2937;\n  --ctm-text: #f3f4f6;\n  --ctm-text-muted: #9ca3af;\n  --ctm-border: #374151;\n  --ctm-primary: #3b82f6;\n  --ctm-danger-bg: #450a0a;\n  --ctm-warning-bg: #451a03;\n  --ctm-soon-bg: #052e16;\n  --ctm-normal-bg: #172554;\n}\n\n#ctm-sheet.ctm-dark .ctm-sheet-handle {\n  background: #4b5563;\n}\n\n#ctm-sheet.ctm-dark .ctm-type-pill {\n  background: #1e3a8a;\n  color: #bfdbfe;\n}\n\n#ctm-sheet.ctm-dark .ctm-type-pill.ctm-type-quiz {\n  background: #831843;\n  color: #fbcfe8;\n}\n\n#ctm-sheet.ctm-dark .ctm-type-pill.ctm-type-submitted {\n  background: #14532d;\n  color: #bbf7d0;\n}\n\n#ctm-sheet.ctm-dark .ctm-chip.ctm-chip-on {\n  background: #1e3a8a;\n  border-color: #60a5fa;\n  color: #dbeafe;\n}\n\n#ctm-sheet.ctm-dark .ctm-status-bar {\n  background: #172554;\n  color: #bfdbfe;\n  border-bottom-color: #1e40af;\n}\n\n#ctm-sheet.ctm-dark .ctm-perm-banner {\n  background: #431407;\n  border-color: #9a3412;\n}\n\n#ctm-sheet.ctm-dark .ctm-perm-banner-title {\n  color: #fed7aa;\n}\n\n#ctm-sheet.ctm-dark .ctm-perm-banner-desc {\n  color: #fdba74;\n}\n\n.ctm-icon-option-row {\n  display: flex;\n  gap: 10px;\n  margin-top: 10px;\n}\n\n.ctm-icon-option {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 6px;\n  padding: 10px 8px;\n  border-radius: 12px;\n  border: 2px solid var(--ctm-border);\n  background: var(--ctm-surface-sub);\n  color: var(--ctm-text);\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-icon-option.ctm-selected {\n  border-color: var(--ctm-primary);\n  background: rgba(59, 130, 246, 0.12);\n}\n\n.ctm-icon-preview {\n  width: 38px;\n  height: 38px;\n  border-radius: 10px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 20px;\n  font-weight: 900;\n  border: 1px solid rgba(128, 128, 128, 0.25);\n}\n\n.ctm-icon-preview-light {\n  background: #ffffff;\n  color: #38bdf8;\n}\n\n.ctm-icon-preview-dark {\n  background: #0d0f12;\n  color: #38bdf8;\n}\n\n.ctm-update-banner {\n  background: #eff6ff;\n  border: 1px solid #93c5fd;\n  border-left: 5px solid var(--ctm-primary);\n  border-radius: 12px;\n  padding: 12px 14px;\n  margin-bottom: 12px;\n}\n\n.ctm-update-banner-title {\n  font-size: 13px;\n  font-weight: 800;\n  color: #1e3a8a;\n  margin: 0 0 4px;\n}\n\n.ctm-update-banner-desc {\n  font-size: 12px;\n  color: #1e40af;\n  margin: 0 0 10px;\n  line-height: 1.45;\n  white-space: pre-line;\n}\n\n#ctm-sheet.ctm-dark .ctm-update-banner {\n  background: #172554;\n  border-color: #1d4ed8;\n}\n\n#ctm-sheet.ctm-dark .ctm-update-banner-title {\n  color: #dbeafe;\n}\n\n#ctm-sheet.ctm-dark .ctm-update-banner-desc {\n  color: #bfdbfe;\n}\n\n/* =========================================================\n   資料フォルダ UI\n   ========================================================= */\n.ctm-folder-bar {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-bottom: 12px;\n}\n\n.ctm-folder-heading {\n  font-size: 12px;\n  font-weight: 800;\n  color: var(--ctm-text-muted);\n  margin: 12px 2px 6px;\n  display: flex;\n  align-items: center;\n  gap: 4px;\n}\n\n.ctm-folder-heading:first-of-type {\n  margin-top: 2px;\n}\n\n.ctm-card-actions {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n\n.ctm-move-box {\n  margin-top: 10px;\n  padding-top: 10px;\n  border-top: 1px dashed var(--ctm-border);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.ctm-move-row {\n  display: flex;\n  gap: 6px;\n}\n\n.ctm-move-input {\n  flex: 1;\n  min-width: 0;\n  padding: 6px 10px;\n  border: 1px solid var(--ctm-border);\n  border-radius: 8px;\n  font-size: 12px;\n  background: var(--ctm-surface-sub);\n  color: var(--ctm-text);\n}\n\n/* =========================================================\n   講義資料一覧の左端 ☆ / ★ オフライン保存ボタン\n   ========================================================= */\n.ctm-star-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  margin-right: 6px;\n  padding: 0;\n  border: 1px solid #d1d5db;\n  border-radius: 999px;\n  background: #ffffff;\n  color: #9ca3af;\n  font-size: 15px;\n  line-height: 1;\n  vertical-align: middle;\n  cursor: pointer;\n  flex-shrink: 0;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.ctm-star-btn:active {\n  transform: scale(0.92);\n}\n\n.ctm-star-btn.ctm-star-saved {\n  background: #fef9c3;\n  border-color: #eab308;\n  color: #ca8a04;\n}\n\n.ctm-star-btn.ctm-star-loading {\n  opacity: 0.65;\n  pointer-events: none;\n}\n\n/* =========================================================\n   資料タブ 一括選択ツールバー\n   ========================================================= */\n.ctm-bulk-bar {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 8px 10px;\n  margin-bottom: 10px;\n  border-radius: 10px;\n  background: var(--ctm-surface);\n  border: 1px solid var(--ctm-border);\n}\n\n.ctm-bulk-group {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 6px;\n}\n\n.ctm-bulk-count {\n  font-size: 12px;\n  font-weight: 800;\n  color: var(--ctm-primary);\n}\n\n.ctm-danger-btn {\n  padding: 6px 10px;\n  border: none;\n  border-radius: 8px;\n  background: var(--ctm-danger);\n  color: #ffffff;\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-danger-btn:disabled,\n.ctm-primary-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n\n/* =========================================================\n   アップデートお知らせモーダル (サイドバー付き・過去10件対応)\n   ========================================================= */\n#ctm-news-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483010;\n  background: rgba(15, 23, 42, 0.58);\n  display: none;\n  align-items: center;\n  justify-content: center;\n  padding: 14px;\n}\n\n#ctm-news-backdrop.ctm-open {\n  display: flex;\n}\n\n#ctm-news-modal {\n  width: 100%;\n  max-width: 520px;\n  height: 76vh;\n  max-height: 600px;\n  display: flex;\n  flex-direction: column;\n  background: var(--ctm-surface);\n  color: var(--ctm-text);\n  border-radius: 16px;\n  overflow: hidden;\n  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);\n  font-family: -apple-system, BlinkMacSystemFont, \"Hiragino Sans\", \"Noto Sans JP\", sans-serif;\n}\n\n#ctm-news-modal.ctm-dark {\n  --ctm-surface: #111827;\n  --ctm-surface-sub: #1f2937;\n  --ctm-text: #f3f4f6;\n  --ctm-text-muted: #9ca3af;\n  --ctm-border: #374151;\n  --ctm-primary: #3b82f6;\n}\n\n.ctm-news-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 12px 14px;\n  background: #002c76;\n  color: #ffffff;\n  flex-shrink: 0;\n}\n\n.ctm-news-header-title {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 800;\n}\n\n.ctm-news-close {\n  border: none;\n  border-radius: 8px;\n  padding: 5px 10px;\n  background: rgba(255, 255, 255, 0.2);\n  color: #ffffff;\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-news-body {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n}\n\n.ctm-news-sidebar {\n  width: 112px;\n  flex-shrink: 0;\n  background: var(--ctm-surface-sub);\n  border-right: 1px solid var(--ctm-border);\n  overflow-y: auto;\n  padding: 8px 6px;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n\n.ctm-news-nav-item {\n  width: 100%;\n  text-align: left;\n  padding: 8px 8px;\n  border: 1px solid transparent;\n  border-radius: 8px;\n  background: transparent;\n  color: var(--ctm-text);\n  cursor: pointer;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n\n.ctm-news-nav-item.ctm-active {\n  background: var(--ctm-surface);\n  border-color: var(--ctm-primary);\n  color: var(--ctm-primary);\n}\n\n.ctm-news-nav-ver {\n  font-size: 12px;\n  font-weight: 800;\n}\n\n.ctm-news-nav-date {\n  font-size: 10px;\n  color: var(--ctm-text-muted);\n}\n\n.ctm-news-content {\n  flex: 1;\n  min-width: 0;\n  overflow-y: auto;\n  padding: 14px 16px 20px;\n  -webkit-overflow-scrolling: touch;\n}\n\n.ctm-news-badge {\n  display: inline-block;\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: #dbeafe;\n  color: #1e40af;\n  font-size: 11px;\n  font-weight: 800;\n  margin-bottom: 6px;\n}\n\n#ctm-news-modal.ctm-dark .ctm-news-badge {\n  background: #1e3a8a;\n  color: #dbeafe;\n}\n\n.ctm-news-item-title {\n  margin: 0 0 4px;\n  font-size: 15px;\n  font-weight: 800;\n  color: var(--ctm-text);\n}\n\n.ctm-news-item-date {\n  margin: 0 0 12px;\n  font-size: 11px;\n  color: var(--ctm-text-muted);\n}\n\n.ctm-news-list {\n  margin: 0;\n  padding-left: 18px;\n  font-size: 13px;\n  line-height: 1.65;\n  color: var(--ctm-text);\n}\n\n.ctm-news-list li {\n  margin-bottom: 8px;\n}\n";
+  const INJECTED_CSS = "/* Comfortable TACT Mobile - スタイル定義 */\n:root {\n  --ctm-danger: #d32f2f;\n  --ctm-danger-bg: #ffebee;\n  --ctm-warning: #ef6c00;\n  --ctm-warning-bg: #fff3e0;\n  --ctm-soon: #2e7d32;\n  --ctm-soon-bg: #e8f5e9;\n  --ctm-normal: #1565c0;\n  --ctm-normal-bg: #e3f2fd;\n  --ctm-surface: #ffffff;\n  --ctm-surface-sub: #f6f8fa;\n  --ctm-text: #1f2937;\n  --ctm-text-muted: #6b7280;\n  --ctm-border: #e5e7eb;\n  --ctm-primary: #1a56db;\n  --ctm-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);\n}\n\n/* =========================================================\n   科目一覧（モバイルドロワー・ナビバー）の色付けスタイル\n   ========================================================= */\n.ctm-course-highlighted {\n  position: relative !important;\n  transition: background-color 0.2s ease, border-color 0.2s ease !important;\n  border-left: 5px solid transparent !important;\n}\n\n.ctm-course-danger {\n  background-color: var(--ctm-danger-bg) !important;\n  border-left-color: var(--ctm-danger) !important;\n}\n\n.ctm-course-warning {\n  background-color: var(--ctm-warning-bg) !important;\n  border-left-color: var(--ctm-warning) !important;\n}\n\n.ctm-course-soon {\n  background-color: var(--ctm-soon-bg) !important;\n  border-left-color: var(--ctm-soon) !important;\n}\n\n.ctm-course-normal {\n  background-color: var(--ctm-normal-bg) !important;\n  border-left-color: var(--ctm-normal) !important;\n}\n\n/* 科目名の横に付ける締切バッジ */\n.ctm-course-badge {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  margin-left: 6px;\n  padding: 1px 6px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  line-height: 1.4;\n  vertical-align: middle;\n  color: #ffffff !important;\n  white-space: nowrap;\n}\n\n.ctm-course-badge.ctm-level-danger { background-color: var(--ctm-danger); }\n.ctm-course-badge.ctm-level-warning { background-color: var(--ctm-warning); }\n.ctm-course-badge.ctm-level-soon { background-color: var(--ctm-soon); }\n.ctm-course-badge.ctm-level-normal { background-color: var(--ctm-normal); }\n\n/* =========================================================\n   フローティングボタン (FAB)\n   ========================================================= */\n#ctm-fab {\n  position: fixed;\n  right: 16px;\n  bottom: calc(18px + env(safe-area-inset-bottom, 0px));\n  z-index: 2147483000;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 12px 16px;\n  border: none;\n  border-radius: 999px;\n  background: var(--ctm-primary);\n  color: #ffffff;\n  font-family: -apple-system, BlinkMacSystemFont, \"Hiragino Sans\", \"Noto Sans JP\", sans-serif;\n  font-size: 14px;\n  font-weight: 700;\n  box-shadow: var(--ctm-shadow);\n  cursor: pointer;\n  touch-action: manipulation;\n  -webkit-tap-highlight-color: transparent;\n  transition: transform 0.15s ease, background-color 0.2s ease;\n}\n\n#ctm-fab:active {\n  transform: scale(0.95);\n}\n\n#ctm-fab.ctm-fab-danger { background: var(--ctm-danger); }\n#ctm-fab.ctm-fab-warning { background: var(--ctm-warning); }\n\n#ctm-fab-count {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 22px;\n  height: 22px;\n  padding: 0 6px;\n  border-radius: 999px;\n  background: rgba(255, 255, 255, 0.22);\n  font-size: 12px;\n  font-weight: 800;\n}\n\n/* =========================================================\n   ボトムシート（課題一覧モーダル）\n   ========================================================= */\n#ctm-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483001;\n  background: rgba(15, 23, 42, 0.5);\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.22s ease;\n}\n\n#ctm-backdrop.ctm-open {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n#ctm-sheet {\n  position: fixed;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  z-index: 2147483002;\n  height: 78vh;\n  max-height: 92vh;\n  display: flex;\n  flex-direction: column;\n  background: var(--ctm-surface);\n  color: var(--ctm-text);\n  border-radius: 18px 18px 0 0;\n  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.24);\n  font-family: -apple-system, BlinkMacSystemFont, \"Hiragino Sans\", \"Noto Sans JP\", sans-serif;\n  transform: translateY(105%);\n  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s ease;\n  padding-bottom: env(safe-area-inset-bottom, 0px);\n}\n\n#ctm-sheet.ctm-open {\n  transform: translateY(0);\n}\n\n#ctm-sheet.ctm-sheet-dragging {\n  transition: none !important;\n}\n\n.ctm-sheet-handle-area {\n  width: 100%;\n  padding: 10px 0 6px;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  flex-shrink: 0;\n  touch-action: none;\n  cursor: grab;\n}\n\n.ctm-sheet-handle {\n  width: 46px;\n  height: 5px;\n  border-radius: 999px;\n  background: #cbd5e1;\n  flex-shrink: 0;\n}\n\n.ctm-sheet-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 4px 16px 10px;\n  border-bottom: 1px solid var(--ctm-border);\n  flex-shrink: 0;\n  touch-action: none;\n}\n\n.ctm-sheet-title-wrap {\n  display: flex;\n  flex-direction: column;\n}\n\n.ctm-sheet-title {\n  font-size: 16px;\n  font-weight: 800;\n  margin: 0;\n  color: var(--ctm-text);\n}\n\n.ctm-sheet-updated {\n  font-size: 11px;\n  color: var(--ctm-text-muted);\n  margin-top: 2px;\n}\n\n.ctm-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.ctm-icon-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 6px 10px;\n  border: 1px solid var(--ctm-border);\n  border-radius: 8px;\n  background: var(--ctm-surface-sub);\n  color: var(--ctm-text);\n  font-size: 12px;\n  font-weight: 600;\n  cursor: pointer;\n}\n\n.ctm-icon-btn:active {\n  background: #e5e7eb;\n}\n\n/* フィルタタブ */\n.ctm-tabs {\n  display: flex;\n  gap: 6px;\n  padding: 10px 16px;\n  overflow-x: auto;\n  border-bottom: 1px solid var(--ctm-border);\n  flex-shrink: 0;\n  -webkit-overflow-scrolling: touch;\n}\n\n.ctm-tab {\n  padding: 6px 12px;\n  border-radius: 999px;\n  border: 1px solid var(--ctm-border);\n  background: var(--ctm-surface);\n  color: var(--ctm-text-muted);\n  font-size: 12px;\n  font-weight: 700;\n  white-space: nowrap;\n  cursor: pointer;\n  outline: none;\n  -webkit-tap-highlight-color: transparent;\n  user-select: none;\n}\n\n.ctm-tab.ctm-active {\n  background: var(--ctm-primary);\n  border-color: var(--ctm-primary);\n  color: #ffffff;\n}\n\n/* タスクリスト本体 */\n.ctm-list {\n  flex: 1;\n  overflow-y: auto;\n  padding: 12px 16px 20px;\n  background: var(--ctm-surface-sub);\n  -webkit-overflow-scrolling: touch;\n}\n\n.ctm-card {\n  display: flex;\n  align-items: flex-start;\n  gap: 10px;\n  padding: 12px;\n  margin-bottom: 10px;\n  border-radius: 12px;\n  background: var(--ctm-surface);\n  border: 1px solid var(--ctm-border);\n  border-left: 5px solid var(--ctm-normal);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);\n}\n\n.ctm-card.ctm-level-danger { border-left-color: var(--ctm-danger); }\n.ctm-card.ctm-level-warning { border-left-color: var(--ctm-warning); }\n.ctm-card.ctm-level-soon { border-left-color: var(--ctm-soon); }\n.ctm-card.ctm-level-normal { border-left-color: var(--ctm-normal); }\n.ctm-card.ctm-card-done {\n  opacity: 0.6;\n  border-left-color: #9ca3af;\n}\n\n.ctm-check {\n  width: 20px;\n  height: 20px;\n  margin-top: 2px;\n  accent-color: var(--ctm-primary);\n  flex-shrink: 0;\n  cursor: pointer;\n}\n\n.ctm-card-body {\n  flex: 1;\n  min-width: 0;\n}\n\n.ctm-card-meta {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 6px;\n  margin-bottom: 4px;\n}\n\n.ctm-type-pill {\n  font-size: 10px;\n  font-weight: 800;\n  padding: 2px 6px;\n  border-radius: 4px;\n  background: #e0e7ff;\n  color: #3730a3;\n}\n\n.ctm-type-pill.ctm-type-quiz {\n  background: #fce7f3;\n  color: #9d174d;\n}\n\n.ctm-type-pill.ctm-type-submitted {\n  background: #dcfce7;\n  color: #166534;\n}\n\n.ctm-course-name {\n  font-size: 12px;\n  font-weight: 700;\n  color: var(--ctm-text-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 100%;\n}\n\n.ctm-task-title {\n  display: block;\n  font-size: 14px;\n  font-weight: 700;\n  color: var(--ctm-text);\n  text-decoration: none;\n  margin-bottom: 6px;\n  word-break: break-word;\n}\n\n.ctm-card-done .ctm-task-title {\n  text-decoration: line-through;\n}\n\n.ctm-due-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  font-size: 12px;\n}\n\n.ctm-due-date {\n  color: var(--ctm-text-muted);\n}\n\n.ctm-remain {\n  font-weight: 800;\n  padding: 2px 8px;\n  border-radius: 999px;\n  font-size: 11px;\n}\n\n.ctm-remain.ctm-level-danger { background: var(--ctm-danger-bg); color: var(--ctm-danger); }\n.ctm-remain.ctm-level-warning { background: var(--ctm-warning-bg); color: var(--ctm-warning); }\n.ctm-remain.ctm-level-soon { background: var(--ctm-soon-bg); color: var(--ctm-soon); }\n.ctm-remain.ctm-level-normal { background: var(--ctm-normal-bg); color: var(--ctm-normal); }\n\n.ctm-empty {\n  text-align: center;\n  padding: 36px 16px;\n  color: var(--ctm-text-muted);\n  font-size: 14px;\n}\n\n.ctm-status-bar {\n  padding: 8px 16px;\n  font-size: 12px;\n  background: #eff6ff;\n  color: #1e40af;\n  border-bottom: 1px solid #bfdbfe;\n  display: none;\n}\n\n.ctm-status-bar.ctm-visible {\n  display: block;\n}\n\n/* =========================================================\n   通知設定パネル\n   ========================================================= */\n.ctm-settings-card {\n  background: var(--ctm-surface);\n  border: 1px solid var(--ctm-border);\n  border-radius: 12px;\n  padding: 14px;\n  margin-bottom: 12px;\n}\n\n.ctm-settings-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.ctm-settings-title {\n  font-size: 14px;\n  font-weight: 800;\n  color: var(--ctm-text);\n  margin: 0 0 4px;\n}\n\n.ctm-settings-desc {\n  font-size: 12px;\n  color: var(--ctm-text-muted);\n  margin: 0;\n}\n\n.ctm-chip-grid {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  margin-top: 10px;\n}\n\n.ctm-chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 7px 12px;\n  border-radius: 999px;\n  border: 1px solid var(--ctm-border);\n  background: var(--ctm-surface-sub);\n  color: var(--ctm-text);\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-chip.ctm-chip-on {\n  background: #dbeafe;\n  border-color: var(--ctm-primary);\n  color: var(--ctm-primary);\n}\n\n.ctm-chip-remove {\n  font-size: 13px;\n  font-weight: 800;\n  margin-left: 2px;\n  opacity: 0.75;\n}\n\n.ctm-custom-form {\n  display: flex;\n  gap: 8px;\n  margin-top: 10px;\n}\n\n.ctm-input,\n.ctm-select {\n  padding: 8px 10px;\n  border: 1px solid var(--ctm-border);\n  border-radius: 8px;\n  font-size: 13px;\n  background: var(--ctm-surface);\n  color: var(--ctm-text);\n}\n\n.ctm-input {\n  width: 84px;\n}\n\n.ctm-primary-btn {\n  padding: 8px 14px;\n  border: none;\n  border-radius: 8px;\n  background: var(--ctm-primary);\n  color: #ffffff;\n  font-size: 13px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-primary-btn:active {\n  opacity: 0.85;\n}\n\n.ctm-perm-banner {\n  background: #fff7ed;\n  border: 1px solid #fdba74;\n  border-left: 5px solid var(--ctm-warning);\n  border-radius: 12px;\n  padding: 12px 14px;\n  margin-bottom: 12px;\n}\n\n.ctm-perm-banner-title {\n  font-size: 13px;\n  font-weight: 800;\n  color: #9a3412;\n  margin: 0 0 4px;\n}\n\n.ctm-perm-banner-desc {\n  font-size: 12px;\n  color: #7c2d12;\n  margin: 0 0 10px;\n  line-height: 1.45;\n}\n\n.ctm-warn-btn {\n  padding: 8px 14px;\n  border: none;\n  border-radius: 8px;\n  background: var(--ctm-warning);\n  color: #ffffff;\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-warn-btn:active {\n  opacity: 0.85;\n}\n\n/* =========================================================\n   ダークモード (ボトムシート全体)\n   ========================================================= */\n#ctm-sheet.ctm-dark {\n  --ctm-surface: #111827;\n  --ctm-surface-sub: #1f2937;\n  --ctm-text: #f3f4f6;\n  --ctm-text-muted: #9ca3af;\n  --ctm-border: #374151;\n  --ctm-primary: #3b82f6;\n  --ctm-danger-bg: #450a0a;\n  --ctm-warning-bg: #451a03;\n  --ctm-soon-bg: #052e16;\n  --ctm-normal-bg: #172554;\n}\n\n#ctm-sheet.ctm-dark .ctm-sheet-handle {\n  background: #4b5563;\n}\n\n#ctm-sheet.ctm-dark .ctm-type-pill {\n  background: #1e3a8a;\n  color: #bfdbfe;\n}\n\n#ctm-sheet.ctm-dark .ctm-type-pill.ctm-type-quiz {\n  background: #831843;\n  color: #fbcfe8;\n}\n\n#ctm-sheet.ctm-dark .ctm-type-pill.ctm-type-submitted {\n  background: #14532d;\n  color: #bbf7d0;\n}\n\n#ctm-sheet.ctm-dark .ctm-chip.ctm-chip-on {\n  background: #1e3a8a;\n  border-color: #60a5fa;\n  color: #dbeafe;\n}\n\n#ctm-sheet.ctm-dark .ctm-status-bar {\n  background: #172554;\n  color: #bfdbfe;\n  border-bottom-color: #1e40af;\n}\n\n#ctm-sheet.ctm-dark .ctm-perm-banner {\n  background: #431407;\n  border-color: #9a3412;\n}\n\n#ctm-sheet.ctm-dark .ctm-perm-banner-title {\n  color: #fed7aa;\n}\n\n#ctm-sheet.ctm-dark .ctm-perm-banner-desc {\n  color: #fdba74;\n}\n\n.ctm-icon-option-row {\n  display: flex;\n  gap: 10px;\n  margin-top: 10px;\n}\n\n.ctm-icon-option {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 6px;\n  padding: 10px 8px;\n  border-radius: 12px;\n  border: 2px solid var(--ctm-border);\n  background: var(--ctm-surface-sub);\n  color: var(--ctm-text);\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-icon-option.ctm-selected {\n  border-color: var(--ctm-primary);\n  background: rgba(59, 130, 246, 0.12);\n}\n\n.ctm-icon-preview {\n  width: 38px;\n  height: 38px;\n  border-radius: 10px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 20px;\n  font-weight: 900;\n  border: 1px solid rgba(128, 128, 128, 0.25);\n}\n\n.ctm-icon-preview-light {\n  background: #ffffff;\n  color: #38bdf8;\n}\n\n.ctm-icon-preview-dark {\n  background: #0d0f12;\n  color: #38bdf8;\n}\n\n.ctm-update-banner {\n  background: #eff6ff;\n  border: 1px solid #93c5fd;\n  border-left: 5px solid var(--ctm-primary);\n  border-radius: 12px;\n  padding: 12px 14px;\n  margin-bottom: 12px;\n}\n\n.ctm-update-banner-title {\n  font-size: 13px;\n  font-weight: 800;\n  color: #1e3a8a;\n  margin: 0 0 4px;\n}\n\n.ctm-update-banner-desc {\n  font-size: 12px;\n  color: #1e40af;\n  margin: 0 0 10px;\n  line-height: 1.45;\n  white-space: pre-line;\n}\n\n#ctm-sheet.ctm-dark .ctm-update-banner {\n  background: #172554;\n  border-color: #1d4ed8;\n}\n\n#ctm-sheet.ctm-dark .ctm-update-banner-title {\n  color: #dbeafe;\n}\n\n#ctm-sheet.ctm-dark .ctm-update-banner-desc {\n  color: #bfdbfe;\n}\n\n/* =========================================================\n   資料フォルダ UI\n   ========================================================= */\n.ctm-folder-bar {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-bottom: 12px;\n}\n\n.ctm-folder-heading {\n  width: 100%;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 9px 12px;\n  margin: 10px 0 8px;\n  border-radius: 10px;\n  border: 1px solid var(--ctm-border);\n  background: var(--ctm-surface);\n  color: var(--ctm-text);\n  font-size: 13px;\n  font-weight: 800;\n  text-align: left;\n  cursor: pointer;\n  outline: none;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.ctm-folder-heading-left {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.ctm-folder-chevron {\n  font-size: 11px;\n  color: var(--ctm-text-muted);\n  flex-shrink: 0;\n  transition: transform 0.2s ease;\n}\n\n.ctm-folder-heading.ctm-collapsed .ctm-folder-chevron {\n  transform: rotate(-90deg);\n}\n\n#ctm-sheet.ctm-glass .ctm-folder-heading {\n  background: linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.34));\n  border-color: rgba(255, 255, 255, 0.72);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);\n}\n\n#ctm-sheet.ctm-glass.ctm-dark .ctm-folder-heading {\n  background: linear-gradient(135deg, rgba(31, 41, 55, 0.62), rgba(17, 24, 39, 0.44));\n  border-color: rgba(255, 255, 255, 0.16);\n}\n\n.ctm-card-actions {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n\n.ctm-move-box {\n  margin-top: 10px;\n  padding-top: 10px;\n  border-top: 1px dashed var(--ctm-border);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.ctm-move-row {\n  display: flex;\n  gap: 6px;\n}\n\n.ctm-move-input {\n  flex: 1;\n  min-width: 0;\n  padding: 6px 10px;\n  border: 1px solid var(--ctm-border);\n  border-radius: 8px;\n  font-size: 12px;\n  background: var(--ctm-surface-sub);\n  color: var(--ctm-text);\n}\n\n/* =========================================================\n   講義資料一覧の左端 ☆ / ★ オフライン保存ボタン\n   ========================================================= */\n.ctm-star-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  margin-right: 6px;\n  padding: 0;\n  border: 1px solid #d1d5db;\n  border-radius: 999px;\n  background: #ffffff;\n  color: #9ca3af;\n  font-size: 15px;\n  line-height: 1;\n  vertical-align: middle;\n  cursor: pointer;\n  flex-shrink: 0;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.ctm-star-btn:active {\n  transform: scale(0.92);\n}\n\n.ctm-star-btn.ctm-star-saved {\n  background: #fef9c3;\n  border-color: #eab308;\n  color: #ca8a04;\n}\n\n.ctm-star-btn.ctm-star-loading {\n  opacity: 0.65;\n  pointer-events: none;\n}\n\n/* =========================================================\n   資料タブ 一括選択ツールバー\n   ========================================================= */\n.ctm-bulk-bar {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 8px 10px;\n  margin-bottom: 10px;\n  border-radius: 10px;\n  background: var(--ctm-surface);\n  border: 1px solid var(--ctm-border);\n}\n\n.ctm-bulk-group {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 6px;\n}\n\n.ctm-bulk-count {\n  font-size: 12px;\n  font-weight: 800;\n  color: var(--ctm-primary);\n}\n\n.ctm-danger-btn {\n  padding: 6px 10px;\n  border: none;\n  border-radius: 8px;\n  background: var(--ctm-danger);\n  color: #ffffff;\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-danger-btn:disabled,\n.ctm-primary-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n\n/* =========================================================\n   アップデートお知らせモーダル (サイドバー付き・過去10件対応)\n   ========================================================= */\n#ctm-news-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483010;\n  background: rgba(15, 23, 42, 0.58);\n  display: none;\n  align-items: center;\n  justify-content: center;\n  padding: 14px;\n}\n\n#ctm-news-backdrop.ctm-open {\n  display: flex;\n}\n\n#ctm-news-modal {\n  width: 100%;\n  max-width: 520px;\n  height: 76vh;\n  max-height: 600px;\n  display: flex;\n  flex-direction: column;\n  background: var(--ctm-surface);\n  color: var(--ctm-text);\n  border-radius: 16px;\n  overflow: hidden;\n  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);\n  font-family: -apple-system, BlinkMacSystemFont, \"Hiragino Sans\", \"Noto Sans JP\", sans-serif;\n}\n\n#ctm-news-modal.ctm-dark {\n  --ctm-surface: #111827;\n  --ctm-surface-sub: #1f2937;\n  --ctm-text: #f3f4f6;\n  --ctm-text-muted: #9ca3af;\n  --ctm-border: #374151;\n  --ctm-primary: #3b82f6;\n}\n\n.ctm-news-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 12px 14px;\n  background: #002c76;\n  color: #ffffff;\n  flex-shrink: 0;\n}\n\n.ctm-news-header-title {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 800;\n}\n\n.ctm-news-close {\n  border: none;\n  border-radius: 8px;\n  padding: 5px 10px;\n  background: rgba(255, 255, 255, 0.2);\n  color: #ffffff;\n  font-size: 12px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n.ctm-news-body {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n}\n\n.ctm-news-sidebar {\n  width: 112px;\n  flex-shrink: 0;\n  background: var(--ctm-surface-sub);\n  border-right: 1px solid var(--ctm-border);\n  overflow-y: auto;\n  padding: 8px 6px;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n\n.ctm-news-nav-item {\n  width: 100%;\n  text-align: left;\n  padding: 8px 8px;\n  border: 1px solid transparent;\n  border-radius: 8px;\n  background: transparent;\n  color: var(--ctm-text);\n  cursor: pointer;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n\n.ctm-news-nav-item.ctm-active {\n  background: var(--ctm-surface);\n  border-color: var(--ctm-primary);\n  color: var(--ctm-primary);\n}\n\n.ctm-news-nav-ver {\n  font-size: 12px;\n  font-weight: 800;\n}\n\n.ctm-news-nav-date {\n  font-size: 10px;\n  color: var(--ctm-text-muted);\n}\n\n.ctm-news-content {\n  flex: 1;\n  min-width: 0;\n  overflow-y: auto;\n  padding: 14px 16px 20px;\n  -webkit-overflow-scrolling: touch;\n}\n\n.ctm-news-badge {\n  display: inline-block;\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: #dbeafe;\n  color: #1e40af;\n  font-size: 11px;\n  font-weight: 800;\n  margin-bottom: 6px;\n}\n\n#ctm-news-modal.ctm-dark .ctm-news-badge {\n  background: #1e3a8a;\n  color: #dbeafe;\n}\n\n.ctm-news-item-title {\n  margin: 0 0 4px;\n  font-size: 15px;\n  font-weight: 800;\n  color: var(--ctm-text);\n}\n\n.ctm-news-item-date {\n  margin: 0 0 12px;\n  font-size: 11px;\n  color: var(--ctm-text-muted);\n}\n\n.ctm-news-list {\n  margin: 0;\n  padding-left: 18px;\n  font-size: 13px;\n  line-height: 1.65;\n  color: var(--ctm-text);\n}\n\n.ctm-news-list li {\n  margin-bottom: 8px;\n}\n\n/* =========================================================\n   Liquid Glass UI（実験テーマ: ライト / ダーク両対応）\n   ========================================================= */\n#ctm-fab.ctm-glass {\n  background: linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(219, 234, 254, 0.34));\n  color: #002c76;\n  border: 1.5px solid rgba(255, 255, 255, 0.78);\n  -webkit-backdrop-filter: blur(18px) saturate(200%);\n  backdrop-filter: blur(18px) saturate(200%);\n  box-shadow:\n    0 10px 28px rgba(0, 44, 118, 0.22),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),\n    inset 0 -1.5px 3px rgba(0, 44, 118, 0.10);\n  transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;\n}\n\n#ctm-fab.ctm-glass:active {\n  transform: scale(1.07);\n}\n\n#ctm-fab.ctm-glass.ctm-fab-danger {\n  background: linear-gradient(135deg, rgba(254, 202, 202, 0.68), rgba(239, 68, 68, 0.42));\n  color: #7f1d1d;\n  border-color: rgba(255, 255, 255, 0.78);\n}\n\n#ctm-fab.ctm-glass.ctm-fab-warning {\n  background: linear-gradient(135deg, rgba(254, 215, 170, 0.68), rgba(249, 115, 22, 0.40));\n  color: #7c2d12;\n  border-color: rgba(255, 255, 255, 0.78);\n}\n\n#ctm-fab.ctm-glass #ctm-fab-count {\n  background: rgba(255, 255, 255, 0.55);\n  color: inherit;\n  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85);\n}\n\n#ctm-fab.ctm-glass.ctm-dark {\n  background: linear-gradient(135deg, rgba(30, 41, 59, 0.66), rgba(59, 130, 246, 0.32));\n  color: #eff6ff;\n  border-color: rgba(255, 255, 255, 0.26);\n  box-shadow:\n    0 12px 30px rgba(0, 0, 0, 0.45),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.35),\n    inset 0 -1.5px 3px rgba(0, 0, 0, 0.35);\n}\n\n#ctm-fab.ctm-glass.ctm-dark #ctm-fab-count {\n  background: rgba(255, 255, 255, 0.18);\n}\n\n#ctm-fab.ctm-glass.ctm-dark.ctm-fab-danger {\n  background: linear-gradient(135deg, rgba(220, 38, 38, 0.78), rgba(153, 27, 27, 0.62));\n  color: #ffffff;\n  border-color: rgba(254, 202, 202, 0.45);\n}\n\n#ctm-fab.ctm-glass.ctm-dark.ctm-fab-warning {\n  background: linear-gradient(135deg, rgba(234, 88, 12, 0.80), rgba(194, 65, 12, 0.62));\n  color: #ffffff;\n  border-color: rgba(254, 215, 170, 0.45);\n}\n\n/* ボトムシート本体 (Liquid Glass) */\n#ctm-backdrop.ctm-glass-backdrop {\n  background: rgba(15, 23, 42, 0.28);\n  -webkit-backdrop-filter: blur(3px);\n  backdrop-filter: blur(3px);\n}\n\n#ctm-sheet.ctm-glass {\n  background: linear-gradient(180deg, rgba(248, 251, 255, 0.74), rgba(236, 244, 255, 0.68));\n  -webkit-backdrop-filter: blur(28px) saturate(195%);\n  backdrop-filter: blur(28px) saturate(195%);\n  border-top: 1.5px solid rgba(255, 255, 255, 0.85);\n  box-shadow:\n    0 -14px 42px rgba(15, 23, 42, 0.22),\n    inset 0 1.5px 0 rgba(255, 255, 255, 0.9);\n  border-radius: 26px 26px 0 0;\n  transition: transform 0.38s cubic-bezier(0.22, 1.12, 0.36, 1);\n}\n\n#ctm-sheet.ctm-glass.ctm-dark {\n  background: linear-gradient(180deg, rgba(17, 24, 39, 0.72), rgba(15, 23, 42, 0.78));\n  border-top: 1.5px solid rgba(255, 255, 255, 0.22);\n  box-shadow:\n    0 -16px 46px rgba(0, 0, 0, 0.55),\n    inset 0 1.5px 0 rgba(255, 255, 255, 0.22);\n}\n\n#ctm-sheet.ctm-glass .ctm-sheet-header,\n#ctm-sheet.ctm-glass .ctm-tabs {\n  border-bottom-color: rgba(255, 255, 255, 0.42);\n}\n\n#ctm-sheet.ctm-glass.ctm-dark .ctm-sheet-header,\n#ctm-sheet.ctm-glass.ctm-dark .ctm-tabs {\n  border-bottom-color: rgba(255, 255, 255, 0.12);\n}\n\n#ctm-sheet.ctm-glass .ctm-list {\n  background: transparent;\n}\n\n/* スライド移動するガラスのタブレンズ (GlassTabs 風) */\n.ctm-tabs {\n  position: relative;\n}\n\n.ctm-tab-lens {\n  display: none;\n  position: absolute;\n  left: 0;\n  top: 9px;\n  height: calc(100% - 18px);\n  border-radius: 999px;\n  pointer-events: none;\n  z-index: 0;\n  transition:\n    transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),\n    width 0.38s cubic-bezier(0.34, 1.45, 0.64, 1);\n}\n\n#ctm-sheet.ctm-glass .ctm-tab-lens {\n  display: block;\n  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(219, 234, 254, 0.55));\n  border: 1px solid rgba(255, 255, 255, 0.92);\n  box-shadow:\n    0 4px 14px rgba(0, 44, 118, 0.14),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);\n}\n\n#ctm-sheet.ctm-glass.ctm-dark .ctm-tab-lens {\n  background: linear-gradient(135deg, rgba(96, 165, 250, 0.38), rgba(59, 130, 246, 0.22));\n  border: 1px solid rgba(255, 255, 255, 0.28);\n  box-shadow:\n    0 4px 16px rgba(0, 0, 0, 0.35),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.32);\n}\n\n#ctm-sheet.ctm-glass .ctm-tab {\n  position: relative;\n  z-index: 1;\n  background: transparent !important;\n  border-color: transparent !important;\n  box-shadow: none !important;\n  outline: none !important;\n  -webkit-tap-highlight-color: transparent !important;\n  transition: color 0.2s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);\n}\n\n#ctm-sheet.ctm-glass .ctm-tab:active,\n#ctm-sheet.ctm-glass .ctm-tab:focus {\n  background: transparent !important;\n  outline: none !important;\n  box-shadow: none !important;\n}\n\n#ctm-sheet.ctm-glass .ctm-tab:active {\n  transform: scale(1.06);\n}\n\n#ctm-sheet.ctm-glass .ctm-tab.ctm-active {\n  background: transparent !important;\n  border-color: transparent !important;\n  color: #002c76;\n}\n\n#ctm-sheet.ctm-glass.ctm-dark .ctm-tab.ctm-active {\n  color: #ffffff;\n}\n\n/* ガラスカード・ボタン (GlassCard / GlassButton 風) */\n#ctm-sheet.ctm-glass .ctm-card,\n#ctm-sheet.ctm-glass .ctm-settings-card,\n#ctm-sheet.ctm-glass .ctm-bulk-bar {\n  background: linear-gradient(135deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.42));\n  -webkit-backdrop-filter: blur(14px) saturate(165%);\n  backdrop-filter: blur(14px) saturate(165%);\n  border: 1px solid rgba(255, 255, 255, 0.78);\n  border-radius: 16px;\n  box-shadow:\n    0 6px 20px rgba(15, 23, 42, 0.08),\n    inset 0 1.5px 0 rgba(255, 255, 255, 0.85);\n}\n\n#ctm-sheet.ctm-glass .ctm-card {\n  border-left-width: 5px;\n}\n\n#ctm-sheet.ctm-glass.ctm-dark .ctm-card,\n#ctm-sheet.ctm-glass.ctm-dark .ctm-settings-card,\n#ctm-sheet.ctm-glass.ctm-dark .ctm-bulk-bar {\n  background: linear-gradient(135deg, rgba(31, 41, 55, 0.62), rgba(17, 24, 39, 0.46));\n  border-color: rgba(255, 255, 255, 0.16);\n  box-shadow:\n    0 8px 24px rgba(0, 0, 0, 0.30),\n    inset 0 1px 0 rgba(255, 255, 255, 0.18);\n}\n\n#ctm-sheet.ctm-glass .ctm-icon-btn,\n#ctm-sheet.ctm-glass .ctm-chip {\n  background: rgba(255, 255, 255, 0.56);\n  border-color: rgba(255, 255, 255, 0.80);\n  box-shadow:\n    0 2px 8px rgba(15, 23, 42, 0.06),\n    inset 0 1px 0 rgba(255, 255, 255, 0.85);\n  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;\n}\n\n#ctm-sheet.ctm-glass.ctm-dark .ctm-icon-btn,\n#ctm-sheet.ctm-glass.ctm-dark .ctm-chip {\n  background: rgba(55, 65, 81, 0.52);\n  border-color: rgba(255, 255, 255, 0.18);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);\n}\n\n#ctm-sheet.ctm-glass .ctm-icon-btn:active,\n#ctm-sheet.ctm-glass .ctm-chip:active,\n#ctm-sheet.ctm-glass .ctm-primary-btn:active {\n  transform: scale(1.06);\n}\n\n#ctm-news-modal.ctm-glass {\n  background: linear-gradient(180deg, rgba(248, 251, 255, 0.78), rgba(236, 244, 255, 0.72));\n  -webkit-backdrop-filter: blur(26px) saturate(190%);\n  backdrop-filter: blur(26px) saturate(190%);\n  border: 1.5px solid rgba(255, 255, 255, 0.8);\n}\n\n#ctm-news-modal.ctm-glass.ctm-dark {\n  background: linear-gradient(180deg, rgba(17, 24, 39, 0.78), rgba(15, 23, 42, 0.84));\n  border: 1.5px solid rgba(255, 255, 255, 0.2);\n}\n\n#ctm-news-modal.ctm-glass .ctm-news-sidebar {\n  background: rgba(255, 255, 255, 0.32);\n}\n\n#ctm-news-modal.ctm-glass.ctm-dark .ctm-news-sidebar {\n  background: rgba(15, 23, 42, 0.42);\n}\n\n/* =========================================================\n   ガラス用スライド式アプリアイコン切替 & 資料長押しドラッグ\n   ========================================================= */\n.ctm-icon-slider {\n  position: relative;\n  display: flex;\n  margin-top: 10px;\n  padding: 4px;\n  border-radius: 999px;\n  background: rgba(15, 23, 42, 0.08);\n  border: 1px solid rgba(255, 255, 255, 0.72);\n  box-shadow: inset 0 1px 4px rgba(15, 23, 42, 0.12);\n  touch-action: pan-y;\n}\n\n#ctm-sheet.ctm-dark .ctm-icon-slider {\n  background: rgba(0, 0, 0, 0.34);\n  border-color: rgba(255, 255, 255, 0.16);\n}\n\n.ctm-icon-slider-thumb {\n  position: absolute;\n  top: 4px;\n  left: 4px;\n  width: calc(50% - 4px);\n  height: calc(100% - 8px);\n  border-radius: 999px;\n  background: linear-gradient(135deg, rgba(255, 255, 255, 0.90), rgba(219, 234, 254, 0.62));\n  border: 1px solid rgba(255, 255, 255, 0.95);\n  box-shadow:\n    0 4px 14px rgba(0, 44, 118, 0.18),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);\n  pointer-events: none;\n  transition: transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1);\n}\n\n#ctm-sheet.ctm-dark .ctm-icon-slider-thumb {\n  background: linear-gradient(135deg, rgba(96, 165, 250, 0.45), rgba(59, 130, 246, 0.25));\n  border-color: rgba(255, 255, 255, 0.30);\n}\n\n.ctm-icon-slider.ctm-slider-dark .ctm-icon-slider-thumb {\n  transform: translateX(100%);\n}\n\n.ctm-icon-slider-btn {\n  position: relative;\n  z-index: 1;\n  flex: 1;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 9px 10px;\n  border: none !important;\n  border-radius: 999px;\n  background: transparent !important;\n  background-image: none !important;\n  box-shadow: none !important;\n  color: var(--ctm-text-muted);\n  font-size: 12px;\n  font-weight: 800;\n  cursor: pointer;\n  outline: none !important;\n  -webkit-tap-highlight-color: transparent !important;\n  user-select: none;\n  -webkit-user-select: none;\n  transition: color 0.2s ease;\n}\n\n.ctm-icon-slider-btn:hover,\n.ctm-icon-slider-btn:active,\n.ctm-icon-slider-btn:focus {\n  background: transparent !important;\n  background-image: none !important;\n  box-shadow: none !important;\n  outline: none !important;\n}\n\n.ctm-icon-slider-btn.ctm-selected {\n  color: #002c76;\n}\n\n#ctm-sheet.ctm-dark .ctm-icon-slider-btn.ctm-selected {\n  color: #ffffff;\n}\n\n.ctm-icon-dot {\n  width: 20px;\n  height: 20px;\n  border-radius: 6px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 12px;\n  font-weight: 900;\n  border: 1px solid rgba(128, 128, 128, 0.3);\n}\n\n/* オフライン保存資料 長押しドラッグ中のスタイル */\n.ctm-pdf-card-draggable,\n.ctm-pdf-card-draggable * {\n  user-select: none !important;\n  -webkit-user-select: none !important;\n  -webkit-touch-callout: none !important;\n}\n\n.ctm-pdf-card-draggable {\n  touch-action: pan-y;\n  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, opacity 0.2s ease;\n}\n\n.ctm-pdf-card-dragging {\n  position: relative;\n  z-index: 50;\n  box-shadow: 0 16px 36px rgba(0, 44, 118, 0.30) !important;\n  opacity: 0.96;\n  touch-action: none;\n  transition: box-shadow 0.18s ease, opacity 0.18s ease !important;\n  will-change: transform;\n}\n\n.ctm-drag-hint {\n  font-size: 11px;\n  color: var(--ctm-text-muted);\n  margin: 0 0 8px 2px;\n}\n\n/* =========================================================\n   Liquid Glass 専用設定ポップアップ\n   ========================================================= */\n#ctm-glass-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483015;\n  background: rgba(15, 23, 42, 0.52);\n  -webkit-backdrop-filter: blur(4px);\n  backdrop-filter: blur(4px);\n  display: none;\n  align-items: center;\n  justify-content: center;\n  padding: 18px;\n}\n\n#ctm-glass-backdrop.ctm-open {\n  display: flex;\n}\n\n#ctm-glass-modal {\n  width: 100%;\n  max-width: 380px;\n  border-radius: 22px;\n  overflow: hidden;\n  background: var(--ctm-surface);\n  color: var(--ctm-text);\n  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.30);\n  font-family: -apple-system, BlinkMacSystemFont, \"Hiragino Sans\", \"Noto Sans JP\", sans-serif;\n  border: 1px solid var(--ctm-border);\n}\n\n#ctm-glass-modal.ctm-dark {\n  --ctm-surface: #111827;\n  --ctm-surface-sub: #1f2937;\n  --ctm-text: #f3f4f6;\n  --ctm-text-muted: #9ca3af;\n  --ctm-border: #374151;\n}\n\n#ctm-glass-modal.ctm-glass {\n  background: linear-gradient(160deg, rgba(248, 251, 255, 0.80), rgba(232, 242, 255, 0.70));\n  -webkit-backdrop-filter: blur(28px) saturate(195%);\n  backdrop-filter: blur(28px) saturate(195%);\n  border: 1.5px solid rgba(255, 255, 255, 0.85);\n  box-shadow:\n    0 18px 48px rgba(0, 44, 118, 0.28),\n    inset 0 1.5px 0 rgba(255, 255, 255, 0.92);\n}\n\n#ctm-glass-modal.ctm-glass.ctm-dark {\n  background: linear-gradient(160deg, rgba(17, 24, 39, 0.80), rgba(15, 23, 42, 0.84));\n  border: 1.5px solid rgba(255, 255, 255, 0.22);\n  box-shadow:\n    0 20px 52px rgba(0, 0, 0, 0.58),\n    inset 0 1.5px 0 rgba(255, 255, 255, 0.20);\n}\n\n.ctm-glass-modal-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 14px 16px 10px;\n  border-bottom: 1px solid var(--ctm-border);\n}\n\n.ctm-glass-modal-title {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 800;\n}\n\n.ctm-glass-modal-body {\n  padding: 16px;\n  display: flex;\n  flex-direction: column;\n  gap: 14px;\n}\n\n.ctm-glass-desc {\n  margin: 0;\n  font-size: 13px;\n  line-height: 1.6;\n  color: var(--ctm-text-muted);\n}\n\n.ctm-glass-try-wrap {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 8px;\n  padding: 14px;\n  border-radius: 16px;\n  background: linear-gradient(135deg, rgba(59, 130, 246, 0.14), rgba(14, 165, 233, 0.10));\n  border: 1px solid rgba(147, 197, 253, 0.35);\n}\n\n.ctm-glass-try-btn {\n  padding: 11px 24px;\n  border-radius: 999px;\n  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;\n  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(219, 234, 254, 0.42)) !important;\n  color: #002c76 !important;\n  font-size: 13px;\n  font-weight: 800;\n  cursor: pointer;\n  outline: none !important;\n  -webkit-tap-highlight-color: transparent !important;\n  -webkit-backdrop-filter: blur(16px) saturate(200%);\n  backdrop-filter: blur(16px) saturate(200%);\n  box-shadow:\n    0 8px 22px rgba(0, 44, 118, 0.18),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);\n  transition: transform 0.36s cubic-bezier(0.34, 1.6, 0.64, 1), box-shadow 0.25s ease;\n}\n\n.ctm-glass-try-btn:active {\n  transform: scale(1.1);\n}\n\n.ctm-glass-try-msg {\n  font-size: 11px;\n  font-weight: 700;\n  color: var(--ctm-text-muted);\n  min-height: 16px;\n}\n\n/* ON (緑) / OFF (赤) ガラススライド式トグル */\n.ctm-glass-toggle-slider {\n  position: relative;\n  display: flex;\n  padding: 4px;\n  border-radius: 999px;\n  background: rgba(15, 23, 42, 0.10);\n  border: 1px solid rgba(255, 255, 255, 0.72);\n  box-shadow: inset 0 1px 4px rgba(15, 23, 42, 0.14);\n  touch-action: pan-y;\n}\n\n#ctm-glass-modal.ctm-dark .ctm-glass-toggle-slider {\n  background: rgba(0, 0, 0, 0.36);\n  border-color: rgba(255, 255, 255, 0.18);\n}\n\n.ctm-glass-toggle-thumb {\n  position: absolute;\n  top: 4px;\n  left: 4px;\n  width: calc(50% - 4px);\n  height: calc(100% - 8px);\n  border-radius: 999px;\n  pointer-events: none;\n  border: 1px solid rgba(255, 255, 255, 0.85);\n  -webkit-backdrop-filter: blur(14px) saturate(180%);\n  backdrop-filter: blur(14px) saturate(180%);\n  transition:\n    transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),\n    background 0.28s ease,\n    box-shadow 0.28s ease;\n}\n\n/* ON: 緑ガラス */\n.ctm-glass-toggle-slider.ctm-state-on .ctm-glass-toggle-thumb {\n  transform: translateX(0%);\n  background: linear-gradient(135deg, rgba(34, 197, 94, 0.82), rgba(22, 163, 74, 0.68));\n  box-shadow:\n    0 4px 14px rgba(22, 163, 74, 0.35),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.65);\n}\n\n/* OFF: 赤ガラス */\n.ctm-glass-toggle-slider.ctm-state-off .ctm-glass-toggle-thumb {\n  transform: translateX(100%);\n  background: linear-gradient(135deg, rgba(239, 68, 68, 0.82), rgba(220, 38, 38, 0.68));\n  box-shadow:\n    0 4px 14px rgba(220, 38, 38, 0.35),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.65);\n}\n\n.ctm-glass-toggle-btn {\n  position: relative;\n  z-index: 1;\n  flex: 1;\n  padding: 10px 0;\n  border: none !important;\n  border-radius: 999px;\n  background: transparent !important;\n  background-image: none !important;\n  box-shadow: none !important;\n  outline: none !important;\n  -webkit-tap-highlight-color: transparent !important;\n  font-size: 13px;\n  font-weight: 800;\n  color: var(--ctm-text-muted);\n  cursor: pointer;\n  transition: color 0.2s ease;\n}\n\n.ctm-glass-toggle-btn.ctm-selected {\n  color: #ffffff !important;\n}\n\n/* 3択ガラススライダー（テーマ: 自動 / ライト / ダーク） */\n.ctm-theme-slider {\n  position: relative;\n  display: flex;\n  margin-top: 10px;\n  padding: 4px;\n  border-radius: 999px;\n  background: rgba(15, 23, 42, 0.08);\n  border: 1px solid rgba(255, 255, 255, 0.72);\n  box-shadow: inset 0 1px 4px rgba(15, 23, 42, 0.12);\n  touch-action: pan-y;\n}\n\n#ctm-sheet.ctm-dark .ctm-theme-slider {\n  background: rgba(0, 0, 0, 0.34);\n  border-color: rgba(255, 255, 255, 0.16);\n}\n\n.ctm-theme-slider-thumb {\n  position: absolute;\n  top: 4px;\n  left: 4px;\n  width: calc((100% - 8px) / 3);\n  height: calc(100% - 8px);\n  border-radius: 999px;\n  background: linear-gradient(135deg, rgba(255, 255, 255, 0.90), rgba(219, 234, 254, 0.62));\n  border: 1px solid rgba(255, 255, 255, 0.95);\n  box-shadow:\n    0 4px 14px rgba(0, 44, 118, 0.18),\n    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);\n  pointer-events: none;\n  transition: transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1);\n}\n\n#ctm-sheet.ctm-dark .ctm-theme-slider-thumb {\n  background: linear-gradient(135deg, rgba(96, 165, 250, 0.45), rgba(59, 130, 246, 0.25));\n  border-color: rgba(255, 255, 255, 0.30);\n}\n\n.ctm-theme-slider.ctm-pos-0 .ctm-theme-slider-thumb { transform: translateX(0%); }\n.ctm-theme-slider.ctm-pos-1 .ctm-theme-slider-thumb { transform: translateX(100%); }\n.ctm-theme-slider.ctm-pos-2 .ctm-theme-slider-thumb { transform: translateX(200%); }\n\n/* =========================================================\n   TACT 本体のダークモード化（filter を使わず position:fixed を壊さない設計）\n   ========================================================= */\nhtml.ctm-page-dark,\nhtml.ctm-page-dark body {\n  background-color: #12151c !important;\n  color: #e5e7eb !important;\n  color-scheme: dark;\n}\n\nhtml.ctm-page-dark .Mrphs-portalWrapper,\nhtml.ctm-page-dark #pageBody,\nhtml.ctm-page-dark #content,\nhtml.ctm-page-dark .Mrphs-mainContent,\nhtml.ctm-page-dark .Mrphs-pagebody,\nhtml.ctm-page-dark .Mrphs-container,\nhtml.ctm-page-dark .Mrphs-toolBody,\nhtml.ctm-page-dark .portletBody,\nhtml.ctm-page-dark #toolMenuWrap,\nhtml.ctm-page-dark #toolMenu,\nhtml.ctm-page-dark .Mrphs-toolsNav__menuitem {\n  background-color: #12151c !important;\n  color: #e5e7eb !important;\n}\n\n/* モバイルの講義サイト一覧ドロワー・上部ナビ・タブ・カード・テーブル */\nhtml.ctm-page-dark .Mrphs-mainHeader,\nhtml.ctm-page-dark .Mrphs-sitesNav,\nhtml.ctm-page-dark .Mrphs-sitesNav__menu,\nhtml.ctm-page-dark #linkNav,\nhtml.ctm-page-dark .Mrphs-skipNav__menu,\nhtml.ctm-page-dark .Mrphs-skipNav__menuitem,\nhtml.ctm-page-dark .Mrphs-toolsNav__title--sites,\nhtml.ctm-page-dark .Mrphs-toolTitleNav,\nhtml.ctm-page-dark .Mrphs-toolTitleNav__title,\nhtml.ctm-page-dark .Mrphs-toolTitleNav__button_container,\nhtml.ctm-page-dark .view-all-sites-btn,\nhtml.ctm-page-dark #viewAllSites,\nhtml.ctm-page-dark #selectSiteModal,\nhtml.ctm-page-dark #selectSite,\nhtml.ctm-page-dark #otherSitesMenuWrap,\nhtml.ctm-page-dark .Mrphs-sitesNav__dropdown,\nhtml.ctm-page-dark #otherSitesCategorWrap,\nhtml.ctm-page-dark .fav-sites-entry,\nhtml.ctm-page-dark .otherSitesCategorList li,\nhtml.ctm-page-dark .Mrphs-siteHierarchy,\nhtml.ctm-page-dark .Mrphs-hierarchy--parent-sites,\nhtml.ctm-page-dark .Mrphs-hierarchy--tools,\nhtml.ctm-page-dark .nav-tabs,\nhtml.ctm-page-dark .nav-tabs > li > a,\nhtml.ctm-page-dark .nav-tabs > li.active > a,\nhtml.ctm-page-dark .otherSitesMenuTab,\nhtml.ctm-page-dark .otherSitesMenuTab.active,\nhtml.ctm-page-dark .tab-box,\nhtml.ctm-page-dark .panel,\nhtml.ctm-page-dark .panel-heading,\nhtml.ctm-page-dark .panel-title,\nhtml.ctm-page-dark .panel-body,\nhtml.ctm-page-dark .card,\nhtml.ctm-page-dark .card-header,\nhtml.ctm-page-dark .well,\nhtml.ctm-page-dark .breadcrumb,\nhtml.ctm-page-dark ol.breadcrumb,\nhtml.ctm-page-dark .breadCrumb,\nhtml.ctm-page-dark .breadCrumb li,\nhtml.ctm-page-dark .breadcrumb > li,\nhtml.ctm-page-dark .calendarLegend,\nhtml.ctm-page-dark #calendarLegend,\nhtml.ctm-page-dark .legend,\nhtml.ctm-page-dark .table,\nhtml.ctm-page-dark table,\nhtml.ctm-page-dark tr,\nhtml.ctm-page-dark td,\nhtml.ctm-page-dark th,\nhtml.ctm-page-dark .listHier tr,\nhtml.ctm-page-dark .listHier td,\nhtml.ctm-page-dark .listHier th,\nhtml.ctm-page-dark .navIntraTool,\nhtml.ctm-page-dark .instruction,\nhtml.ctm-page-dark .alertMessage,\nhtml.ctm-page-dark .information,\nhtml.ctm-page-dark .Mrphs-container--sakai-motd,\nhtml.ctm-page-dark .Mrphs-container--sakai-iframe-site,\nhtml.ctm-page-dark .portletTitleWrap,\nhtml.ctm-page-dark .portletTitle {\n  background-color: #1a1f2b !important;\n  background-image: none !important;\n  color: #e5e7eb !important;\n  border-color: #2d3748 !important;\n}\n\n/* 選択中タブ（講義サイト一覧 / お気に入り / オプション等）の視認性確保 */\nhtml.ctm-page-dark .nav-tabs > li.active > a,\nhtml.ctm-page-dark .otherSitesMenuTab.active,\nhtml.ctm-page-dark #selectSiteModal .active > a,\nhtml.ctm-page-dark #selectSiteModal [role=\"tab\"][aria-selected=\"true\"],\nhtml.ctm-page-dark #selectSiteModal .tab-btn.active {\n  background-color: #2563eb !important;\n  color: #ffffff !important;\n  border-color: #3b82f6 !important;\n}\n\n/* 残っていた白パーツの一括ダーク化（講義サイト一覧ボタン・モーダルタブ・オプション・✎・設定ボタン） */\nhtml.ctm-page-dark .Mrphs-sitesNav *,\nhtml.ctm-page-dark #linkNav *,\nhtml.ctm-page-dark [class*=\"sitesNav\"] button,\nhtml.ctm-page-dark [class*=\"sitesNav\"] a,\nhtml.ctm-page-dark [class*=\"all-sites\"],\nhtml.ctm-page-dark [class*=\"all-sites\"] *,\nhtml.ctm-page-dark [id*=\"all-sites\"],\nhtml.ctm-page-dark [id*=\"allSites\"],\nhtml.ctm-page-dark .Mrphs-sitesNav__menuitem,\nhtml.ctm-page-dark .Mrphs-sitesNav__menuitem > a,\nhtml.ctm-page-dark .Mrphs-sitesNav__menuitem > button,\nhtml.ctm-page-dark .view-all-sites-btn,\nhtml.ctm-page-dark #viewAllSites,\nhtml.ctm-page-dark [class*=\"allSites\"],\nhtml.ctm-page-dark [id*=\"viewAllSites\"],\nhtml.ctm-page-dark #selectSiteModal [role=\"tablist\"] *,\nhtml.ctm-page-dark #selectSiteModal [role=\"tab\"],\nhtml.ctm-page-dark #selectSiteModal .tab-btn,\nhtml.ctm-page-dark #selectSiteModal .tab-bar,\nhtml.ctm-page-dark #selectSiteModal .tab-bar li,\nhtml.ctm-page-dark #selectSiteModal .tab-bar a,\nhtml.ctm-page-dark #selectSiteModal ul.otherSitesTabs li,\nhtml.ctm-page-dark #selectSiteModal ul.otherSitesTabs a,\nhtml.ctm-page-dark ul.navIntraTool li,\nhtml.ctm-page-dark ul.navIntraTool li a,\nhtml.ctm-page-dark ul.navIntraTool li span a,\nhtml.ctm-page-dark .Mrphs-toolTitleNav__link,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) .btn,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) .btn-default,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) .button {\n  background-color: #263042 !important;\n  background-image: none !important;\n  color: #f8fafc !important;\n  border-color: #475569 !important;\n}\n\n/* 選択中タブ（講義サイト一覧 / お気に入り / オプション等）を後出しで青ハイライト */\nhtml.ctm-page-dark .nav-tabs > li.active > a,\nhtml.ctm-page-dark .otherSitesMenuTab.active,\nhtml.ctm-page-dark #selectSiteModal .active > a,\nhtml.ctm-page-dark #selectSiteModal [role=\"tab\"][aria-selected=\"true\"],\nhtml.ctm-page-dark #selectSiteModal .tab-btn.active {\n  background-color: #2563eb !important;\n  color: #ffffff !important;\n  border-color: #3b82f6 !important;\n}\n\n/* 講義サイト一覧モーダル内のボタン（「設定」等）と右上の「×」ボタン */\nhtml.ctm-page-dark #selectSiteModal button,\nhtml.ctm-page-dark #selectSiteModal .button,\nhtml.ctm-page-dark .Mrphs-toolTitleNav button,\nhtml.ctm-page-dark .Mrphs-toolTitleNav a.button {\n  background-color: #263042 !important;\n  color: #f8fafc !important;\n  border-color: #475569 !important;\n}\n\nhtml.ctm-page-dark #otherSiteCloseW,\nhtml.ctm-page-dark #otherSiteCloseW a,\nhtml.ctm-page-dark #otherSiteCloseW button,\nhtml.ctm-page-dark .otherSitesMenuClose,\nhtml.ctm-page-dark #selectSiteModal .close,\nhtml.ctm-page-dark #selectSiteModal .fa-times {\n  color: #ffffff !important;\n  opacity: 1 !important;\n}\n\nhtml.ctm-page-dark #otherSiteCloseW a,\nhtml.ctm-page-dark #otherSiteCloseW button,\nhtml.ctm-page-dark .otherSitesMenuClose {\n  background-color: rgba(255, 255, 255, 0.16) !important;\n  border-radius: 999px !important;\n  padding: 4px 8px !important;\n}\n\n/* 未お気に入りの☆アイコンも見やすく */\nhtml.ctm-page-dark .fav-sites-entry .fa-star-o,\nhtml.ctm-page-dark .otherSitesCategorList .fa-star-o {\n  color: #94a3b8 !important;\n}\n\n/* TACT 本体のリンク・見出し・入力欄（ボトムシート・モーダル外のみ） */\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) a {\n  color: #93c5fd !important;\n}\n\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) h1,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) h2,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) h3,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) h4,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) p,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) label,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) li {\n  color: #e5e7eb;\n}\n\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) input,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) textarea,\nhtml.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(#ctm-news-backdrop):not(#ctm-glass-backdrop) select {\n  background-color: #1f2937 !important;\n  color: #f3f4f6 !important;\n  border-color: #374151 !important;\n}\n\n/* ダークモード時の科目ハイライト色（読みやすい深めの背景色） */\nhtml.ctm-page-dark .ctm-course-danger { background-color: #451215 !important; }\nhtml.ctm-page-dark .ctm-course-warning { background-color: #45230a !important; }\nhtml.ctm-page-dark .ctm-course-soon { background-color: #0e331c !important; }\nhtml.ctm-page-dark .ctm-course-normal { background-color: #132544 !important; }\n\n/* JS 自動検出で白背景要素をダーク化 */\nhtml.ctm-page-dark [data-ctm-auto-dark=\"1\"] {\n  background-color: #1e2433 !important;\n  background-image: none !important;\n  color: #f3f4f6 !important;\n  border-color: #334155 !important;\n}\n\n/* 上部青いヘッダー（.Mrphs-topHeader）内のベルマーク等に余分な四角背景が付かないように保護し、ベルアイコン内部だけを塗る */\nhtml.ctm-page-dark .Mrphs-topHeader [id*=\"bullhorn\"]:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark .Mrphs-topHeader [class*=\"bullhorn\"]:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark .Mrphs-topHeader .Mrphs-userNav a:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark .Mrphs-topHeader .Mrphs-userNav button:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark .Mrphs-topHeader .btn:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark .Mrphs-topHeader .button:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark #headerMax [id*=\"bullhorn\"]:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark #headerMax [class*=\"bullhorn\"]:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark #mastLogin [id*=\"bullhorn\"]:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark #mastLogin [class*=\"bullhorn\"]:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark .Mrphs-loginNav [id*=\"bullhorn\"]:not([class*=\"count\"]):not([class*=\"badge\"]),\nhtml.ctm-page-dark .Mrphs-loginNav [class*=\"bullhorn\"]:not([class*=\"count\"]):not([class*=\"badge\"]) {\n  background-color: transparent !important;\n  background-image: none !important;\n  border-color: transparent !important;\n  box-shadow: none !important;\n}\n\n/* ダークモード時のリソース一覧 ☆/★ ボタン */\nhtml.ctm-page-dark .ctm-star-btn {\n  background-color: #1f2937 !important;\n  border-color: #475569 !important;\n  color: #cbd5e1 !important;\n}\n\nhtml.ctm-page-dark .ctm-star-btn.ctm-star-saved {\n  background-color: rgba(245, 158, 11, 0.22) !important;\n  border-color: #f59e0b !important;\n  color: #fbbf24 !important;\n}\n\nhtml.ctm-page-dark .Mrphs-topHeader [id*=\"bullhorn\"] i,\nhtml.ctm-page-dark .Mrphs-topHeader [class*=\"bullhorn\"] i,\nhtml.ctm-page-dark .Mrphs-topHeader .fa-bell,\nhtml.ctm-page-dark .Mrphs-topHeader .fa-bell-o,\nhtml.ctm-page-dark #headerMax .fa-bell,\nhtml.ctm-page-dark #headerMax .fa-bell-o {\n  background: transparent !important;\n  color: #cbd5e1 !important;\n}\n\nhtml.ctm-page-dark .Mrphs-topHeader [id*=\"bullhorn\"] svg,\nhtml.ctm-page-dark .Mrphs-topHeader [class*=\"bullhorn\"] svg,\nhtml.ctm-page-dark #headerMax [id*=\"bullhorn\"] svg,\nhtml.ctm-page-dark #headerMax [class*=\"bullhorn\"] svg {\n  background: transparent !important;\n  fill: #cbd5e1 !important;\n  color: #cbd5e1 !important;\n}\n\n/* =========================================================\n   ダークモード時のボトムシート・モーダル内文字視認性の徹底強化\n   ========================================================= */\n/* 通常ダークモード時のボタン・タブ・チップ・カード背景を TACT 標準 button スタイルから保護 */\n#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-icon-btn,\n#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-tab:not(.ctm-active),\n#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-chip:not(.ctm-chip-on),\n#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-icon-option:not(.ctm-selected),\n#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-folder-heading,\n#ctm-glass-modal.ctm-dark:not(.ctm-glass) .ctm-icon-btn,\n#ctm-news-modal.ctm-dark:not(.ctm-glass) .ctm-news-nav-item:not(.ctm-active) {\n  background-color: #1f2937 !important;\n  background-image: none !important;\n  border-color: #374151 !important;\n  box-shadow: none !important;\n}\n\n#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-tab.ctm-active {\n  background-color: #2563eb !important;\n  background-image: none !important;\n  border-color: #3b82f6 !important;\n}\n\n#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-chip.ctm-chip-on {\n  background-color: #1e3a8a !important;\n  background-image: none !important;\n  border-color: #60a5fa !important;\n  color: #dbeafe !important;\n}\n\n#ctm-sheet.ctm-dark:not(.ctm-glass) .ctm-icon-option.ctm-selected {\n  background-color: rgba(59, 130, 246, 0.20) !important;\n  background-image: none !important;\n  border-color: #3b82f6 !important;\n}\n\n#ctm-sheet.ctm-dark .ctm-sheet-title,\n#ctm-sheet.ctm-dark .ctm-task-title,\n#ctm-sheet.ctm-dark .ctm-settings-title,\n#ctm-sheet.ctm-dark .ctm-folder-heading,\n#ctm-sheet.ctm-dark .ctm-icon-btn,\n#ctm-sheet.ctm-dark .ctm-chip,\n#ctm-sheet.ctm-dark .ctm-input,\n#ctm-sheet.ctm-dark .ctm-select,\n#ctm-sheet.ctm-dark .ctm-move-input,\n#ctm-sheet.ctm-dark .ctm-icon-option,\n#ctm-news-modal.ctm-dark .ctm-news-item-title,\n#ctm-news-modal.ctm-dark .ctm-news-list,\n#ctm-news-modal.ctm-dark .ctm-news-nav-ver,\n#ctm-glass-modal.ctm-dark .ctm-glass-modal-title,\n#ctm-glass-modal.ctm-dark .ctm-settings-title,\n#ctm-glass-modal.ctm-dark .ctm-icon-btn {\n  color: #f8fafc !important;\n}\n\n#ctm-sheet.ctm-dark .ctm-tab {\n  color: #cbd5e1 !important;\n}\n\n#ctm-sheet.ctm-dark .ctm-tab.ctm-active {\n  color: #ffffff !important;\n}\n\n#ctm-sheet.ctm-dark .ctm-sheet-updated,\n#ctm-sheet.ctm-dark .ctm-course-name,\n#ctm-sheet.ctm-dark .ctm-due-date,\n#ctm-sheet.ctm-dark .ctm-settings-desc,\n#ctm-sheet.ctm-dark .ctm-drag-hint,\n#ctm-sheet.ctm-dark .ctm-empty,\n#ctm-sheet.ctm-dark .ctm-folder-chevron,\n#ctm-sheet.ctm-dark .ctm-icon-slider-btn,\n#ctm-news-modal.ctm-dark .ctm-news-item-date,\n#ctm-news-modal.ctm-dark .ctm-news-nav-date,\n#ctm-glass-modal.ctm-dark .ctm-glass-desc,\n#ctm-glass-modal.ctm-dark .ctm-glass-try-msg,\n#ctm-glass-modal.ctm-dark .ctm-glass-toggle-btn {\n  color: #cbd5e1 !important;\n}\n\n#ctm-sheet.ctm-dark .ctm-icon-slider-btn.ctm-selected,\n#ctm-glass-modal.ctm-dark .ctm-glass-toggle-btn.ctm-selected {\n  color: #ffffff !important;\n}\n\n#ctm-glass-modal.ctm-dark .ctm-glass-try-btn {\n  background: linear-gradient(135deg, rgba(59, 130, 246, 0.42), rgba(30, 58, 138, 0.36)) !important;\n  color: #ffffff !important;\n  border-color: rgba(255, 255, 255, 0.35) !important;\n}\n";
 
   const DEFAULT_NOTIFY_SETTINGS = {
     enabled: true,
     notifyNewAssignments: true,
     syncIntervalHours: 6, // デフォルト: 6時間おき
     themeMode: "auto",    // auto | light | dark
+    liquidGlassEnabled: true, // Liquid Glass UI の ON / OFF（テーマとは独立）
     offsetsMinutes: [1440, 180, 60], // デフォルト: 24時間前 / 3時間前 / 1時間前
   };
 
@@ -129,6 +130,7 @@
     updateCheckedOnce: false,
     updateStatusText: "",
     selectedPdfFolder: "__ALL__",
+    collapsedPdfFolders: {}, // { [folderName]: true }
     editingPdfFolderId: null,
     pdfSelectMode: false,
     selectedPdfIds: {},
@@ -147,33 +149,232 @@
         notifyNewAssignments: DEFAULT_NOTIFY_SETTINGS.notifyNewAssignments,
         syncIntervalHours: DEFAULT_NOTIFY_SETTINGS.syncIntervalHours,
         themeMode: DEFAULT_NOTIFY_SETTINGS.themeMode,
+        liquidGlassEnabled: DEFAULT_NOTIFY_SETTINGS.liquidGlassEnabled,
         offsetsMinutes: [...DEFAULT_NOTIFY_SETTINGS.offsetsMinutes],
       };
     }
     const rawHours = Number(saved.syncIntervalHours);
     const syncIntervalHours =
       Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : DEFAULT_NOTIFY_SETTINGS.syncIntervalHours;
-    const themeMode = ["auto", "light", "dark"].includes(saved.themeMode) ? saved.themeMode : "auto";
+    // 旧実験設定 (glass-auto / glass-light / glass-dark) からの自動移行もサポート
+    let rawTheme = String(saved.themeMode || "auto");
+    let migratedGlass =
+      typeof saved.liquidGlassEnabled === "boolean"
+        ? saved.liquidGlassEnabled
+        : DEFAULT_NOTIFY_SETTINGS.liquidGlassEnabled;
+    if (rawTheme.startsWith("glass-")) {
+      migratedGlass = true;
+      rawTheme = rawTheme.replace("glass-", "");
+    }
+    const themeMode = ["auto", "light", "dark"].includes(rawTheme) ? rawTheme : "auto";
     return {
       enabled: saved.enabled !== false,
       notifyNewAssignments: saved.notifyNewAssignments !== false,
       syncIntervalHours,
       themeMode,
+      liquidGlassEnabled: migratedGlass,
       offsetsMinutes: saved.offsetsMinutes
         .map((n) => Number(n))
         .filter((n) => Number.isFinite(n) && n > 0),
     };
   }
 
+  // N択（2択・3択）ガラススライダーの左右ドラッグ操作ヘルパー
+  function attachGlassSliderGesture(sliderEl, thumbEl, getIndex, onPreviewIndex, onCommitIndex, count = 2) {
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startIdx = 0;
+    let currentPos = 0;
+    const maxIdx = Math.max(1, count - 1);
+
+    sliderEl.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      dragging = true;
+      moved = false;
+      startX = e.touches[0].clientX;
+      startIdx = Math.max(0, Math.min(maxIdx, getIndex()));
+      currentPos = startIdx;
+      thumbEl.style.transition = "none";
+    }, { passive: true });
+
+    sliderEl.addEventListener("touchmove", (e) => {
+      if (!dragging || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      if (Math.abs(dx) > 6) {
+        moved = true;
+        if (e.cancelable) e.preventDefault();
+      }
+      if (!moved) return;
+      const segWidth = Math.max(32, (sliderEl.clientWidth - 8) / count);
+      currentPos = Math.max(0, Math.min(maxIdx, startIdx + dx / segWidth));
+      thumbEl.style.transform = `translateX(${currentPos * 100}%)`;
+      if (typeof onPreviewIndex === "function") {
+        onPreviewIndex(Math.round(currentPos));
+      }
+    }, { passive: false });
+
+    const finish = () => {
+      if (!dragging) return;
+      dragging = false;
+      thumbEl.style.transition = "";
+      thumbEl.style.transform = "";
+      if (moved) {
+        sliderEl.setAttribute("data-ctm-just-slid", "1");
+        setTimeout(() => sliderEl.removeAttribute("data-ctm-just-slid"), 220);
+        const nextIdx = Math.max(0, Math.min(maxIdx, Math.round(currentPos)));
+        onCommitIndex(nextIdx);
+      }
+    };
+
+    sliderEl.addEventListener("touchend", finish);
+    sliderEl.addEventListener("touchcancel", finish);
+  }
+
+  function isLightRgbBackground(bgStr) {
+    if (!bgStr || bgStr === "transparent") return false;
+    const m = bgStr.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/);
+    if (!m) return false;
+    const r = Number(m[1]);
+    const g = Number(m[2]);
+    const b = Number(m[3]);
+    const a = m[4] !== undefined ? Number(m[4]) : 1;
+    if (a < 0.35) return false;
+    // 白〜極薄グレー (RGB すべて 210 以上) を検出
+    return r >= 210 && g >= 210 && b >= 210;
+  }
+
+  function syncAutoDarkWhiteElements(isDark) {
+    if (!isDark) {
+      document.querySelectorAll('[data-ctm-auto-dark="1"]').forEach((el) => {
+        el.removeAttribute("data-ctm-auto-dark");
+      });
+      return;
+    }
+    const candidates = document.querySelectorAll(
+      "header, nav, section, article, aside, main, div, ul, ol, li, dl, dt, dd, p, h1, h2, h3, h4, h5, h6, a, button, span, label, form, table, caption, thead, tbody, tr, td, th, fieldset, legend"
+    );
+    candidates.forEach((el) => {
+      if (
+        el.id === "ctm-fab" ||
+        el.id === "ctm-backdrop" ||
+        el.id === "ctm-sheet" ||
+        el.id === "ctm-news-backdrop" ||
+        el.id === "ctm-glass-backdrop" ||
+        el.closest("#ctm-fab, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop") ||
+        el.classList.contains("ctm-course-highlighted") ||
+        el.classList.contains("ctm-course-badge") ||
+        el.classList.contains("ctm-star-btn") ||
+        el.closest(".Mrphs-headerLogo, .Mrphs-topHeader, #headerMax")
+      ) {
+        return;
+      }
+      if (el.getAttribute("data-ctm-auto-dark") === "1") return;
+      try {
+        const bg = window.getComputedStyle(el).backgroundColor;
+        if (isLightRgbBackground(bg)) {
+          el.setAttribute("data-ctm-auto-dark", "1");
+        }
+      } catch (_) {
+      }
+    });
+  }
+
+  function syncIframeDarkTheme(isDark) {
+    const iframes = document.querySelectorAll("iframe");
+    iframes.forEach((frame) => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.documentElement) return;
+        let styleEl = doc.getElementById("ctm-iframe-dark-style");
+        if (isDark) {
+          if (!styleEl) {
+            styleEl = doc.createElement("style");
+            styleEl.id = "ctm-iframe-dark-style";
+            styleEl.textContent =
+              "html,body,.portletBody,div,section,article,nav,ul,ol,li,table,tr,td,th{background-color:#1a1f2b!important;background-image:none!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
+              "a{color:#93c5fd!important;background-color:transparent!important;}" +
+              ".navIntraTool,.navIntraTool li,.navIntraTool li span,.navIntraTool li a,.nav-tabs,.nav-tabs li,.nav-tabs li a{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}" +
+              "input,textarea,select,button,.button,.btn{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}";
+            (doc.head || doc.documentElement).appendChild(styleEl);
+          }
+        } else {
+          if (styleEl) styleEl.remove();
+          const iframeEarly = doc.getElementById("ctm-early-dark");
+          if (iframeEarly) iframeEarly.remove();
+          doc.documentElement.classList.remove("ctm-page-dark");
+        }
+      } catch (_) {
+        // クロスオリジン iframe はスキップ
+      }
+    });
+  }
+
   function applyTheme() {
     const mode = state.notifySettings.themeMode || "auto";
     const prefersDark =
       window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isGlass = Boolean(state.notifySettings.liquidGlassEnabled);
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
+
+    // 先行ダークシールド(#ctm-early-dark)が有効なまま getComputedStyle を測ると
+    // 本来白い要素を検出できなくなるため、同一同期フレーム内で一時無効化してスキャンし、
+    // 1フレームも白く見せずに正式なダークスタイルへ引き継ぐ
+    const earlyDarkStyle = document.getElementById("ctm-early-dark");
+    if (earlyDarkStyle) {
+      earlyDarkStyle.disabled = true;
+    }
+
+    // TACT ページ本体＆同一オリジン iframe（お知らせ・本日のメッセージ等）もダークモードに連動
+    document.documentElement.classList.toggle("ctm-page-dark", isDark);
+    syncIframeDarkTheme(isDark);
+    syncAutoDarkWhiteElements(isDark);
+
+    if (earlyDarkStyle) {
+      earlyDarkStyle.remove();
+    }
+    if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setDarkThemeActive === "function") {
+      try {
+        window.AndroidTactBridge.setDarkThemeActive(isDark);
+      } catch (_) {
+      }
+    }
+
+    const fab = document.getElementById("ctm-fab");
+    if (fab) {
+      fab.classList.toggle("ctm-glass", isGlass);
+      fab.classList.toggle("ctm-dark", isDark);
+    }
+    const backdrop = document.getElementById("ctm-backdrop");
+    if (backdrop) {
+      backdrop.classList.toggle("ctm-glass-backdrop", isGlass);
+    }
     const sheet = document.getElementById("ctm-sheet");
-    if (sheet) sheet.classList.toggle("ctm-dark", isDark);
+    if (sheet) {
+      sheet.classList.toggle("ctm-glass", isGlass);
+      sheet.classList.toggle("ctm-dark", isDark);
+    }
     const newsModal = document.getElementById("ctm-news-modal");
-    if (newsModal) newsModal.classList.toggle("ctm-dark", isDark);
+    if (newsModal) {
+      newsModal.classList.toggle("ctm-glass", isGlass);
+      newsModal.classList.toggle("ctm-dark", isDark);
+    }
+    const glassModal = document.getElementById("ctm-glass-modal");
+    if (glassModal) {
+      glassModal.classList.toggle("ctm-glass", isGlass);
+      glassModal.classList.toggle("ctm-dark", isDark);
+    }
+    updateTabLens();
+  }
+
+  function updateTabLens() {
+    const tabsEl = document.getElementById("ctm-tabs");
+    const lens = document.getElementById("ctm-tab-lens");
+    if (!tabsEl || !lens) return;
+    const activeBtn = tabsEl.querySelector(".ctm-tab.ctm-active");
+    if (!activeBtn) return;
+    lens.style.width = `${activeBtn.offsetWidth}px`;
+    lens.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
   }
 
   function hasNativeNotificationPermission() {
@@ -756,8 +957,10 @@
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-label", "TACT 課題・小テスト一覧");
     sheet.innerHTML = `
-      <div class="ctm-sheet-handle"></div>
-      <div class="ctm-sheet-header">
+      <div class="ctm-sheet-handle-area" id="ctm-sheet-handle-area">
+        <div class="ctm-sheet-handle"></div>
+      </div>
+      <div class="ctm-sheet-header" id="ctm-sheet-header">
         <div class="ctm-sheet-title-wrap">
           <h2 class="ctm-sheet-title">課題・小テスト一覧</h2>
           <span class="ctm-sheet-updated" id="ctm-updated-label">読み込み待機中</span>
@@ -770,6 +973,7 @@
       </div>
       <div class="ctm-status-bar" id="ctm-status-bar"></div>
       <div class="ctm-tabs" id="ctm-tabs">
+        <div class="ctm-tab-lens" id="ctm-tab-lens"></div>
         <button type="button" class="ctm-tab ctm-active" data-tab="all">すべて</button>
         <button type="button" class="ctm-tab" data-tab="assignment">課題</button>
         <button type="button" class="ctm-tab" data-tab="quiz">小テスト</button>
@@ -785,6 +989,7 @@
     document.getElementById("ctm-close-btn").addEventListener("click", () => toggleSheet(false));
     document.getElementById("ctm-refresh-btn").addEventListener("click", () => loadAllData(true));
     document.getElementById("ctm-news-btn").addEventListener("click", () => openNewsModal(0));
+    setupSheetHandleDrag(sheet);
     document.getElementById("ctm-tabs").addEventListener("click", (e) => {
       const btn = e.target.closest(".ctm-tab");
       if (!btn) return;
@@ -792,8 +997,113 @@
       document.querySelectorAll(".ctm-tab").forEach((el) => {
         el.classList.toggle("ctm-active", el === btn);
       });
+      updateTabLens();
       renderTaskList();
     });
+  }
+
+  function setupSheetHandleDrag(sheet) {
+    const handleArea = document.getElementById("ctm-sheet-handle-area");
+    const header = document.getElementById("ctm-sheet-header");
+    const dragTargets = [handleArea, header].filter(Boolean);
+    if (dragTargets.length === 0) return;
+
+    let dragging = false;
+    let startY = 0;
+    let startHeight = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velocityY = 0;
+
+    function onStart(clientY, target) {
+      if (target && target.closest("button, a, input, select")) return;
+      dragging = true;
+      startY = clientY;
+      lastY = clientY;
+      lastTime = Date.now();
+      velocityY = 0;
+      startHeight = sheet.getBoundingClientRect().height;
+      sheet.classList.add("ctm-sheet-dragging");
+    }
+
+    function onMove(clientY, e) {
+      if (!dragging) return;
+      if (e && e.cancelable) e.preventDefault();
+
+      const now = Date.now();
+      const dt = Math.max(1, now - lastTime);
+      velocityY = (clientY - lastY) / dt; // px/ms（下向きが正）
+      lastY = clientY;
+      lastTime = now;
+
+      const vh = window.innerHeight || 700;
+      const maxH = Math.round(vh * 0.92);
+      const minSnapH = Math.round(vh * 0.34);
+      const deltaY = clientY - startY;
+      const desiredH = startHeight - deltaY;
+
+      if (desiredH >= minSnapH) {
+        // 通常の高さリサイズ（34vh 〜 92vh）
+        const clampedH = Math.min(maxH, desiredH);
+        sheet.style.height = `${clampedH}px`;
+        sheet.style.transform = "translateY(0px)";
+      } else {
+        // 最小高さを下回ったらそのまま画面下へスライドして閉じる準備
+        sheet.style.height = `${minSnapH}px`;
+        const pushDown = Math.max(0, minSnapH - desiredH);
+        sheet.style.transform = `translateY(${pushDown}px)`;
+      }
+    }
+
+    function onEnd() {
+      if (!dragging) return;
+      dragging = false;
+      sheet.classList.remove("ctm-sheet-dragging");
+
+      const vh = window.innerHeight || 700;
+      const rect = sheet.getBoundingClientRect();
+      const visibleHeight = vh - rect.top;
+
+      // 画面下側（28vh 未満）まで下げた、または下方向に勢いよくスワイプしたら閉じる
+      if (visibleHeight < vh * 0.28 || (velocityY > 0.65 && lastY - startY > 60)) {
+        sheet.style.transform = "";
+        toggleSheet(false);
+      } else {
+        // 現在の高さでピタッと留める
+        const clampedH = Math.min(Math.round(vh * 0.92), Math.max(Math.round(vh * 0.38), Math.round(visibleHeight)));
+        sheet.style.height = `${clampedH}px`;
+        sheet.style.transform = "";
+      }
+    }
+
+    dragTargets.forEach((el) => {
+      el.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        onStart(e.touches[0].clientY, e.target);
+      }, { passive: true });
+      el.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        onMove(e.touches[0].clientY, e);
+      }, { passive: false });
+      el.addEventListener("touchend", onEnd);
+      el.addEventListener("touchcancel", onEnd);
+    });
+  }
+
+  function syncNativeOverlayState() {
+    if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.setOverlayOpen !== "function") {
+      return;
+    }
+    const newsOpen = Boolean(
+      document.getElementById("ctm-news-backdrop")?.classList.contains("ctm-open")
+    );
+    const glassOpen = Boolean(
+      document.getElementById("ctm-glass-backdrop")?.classList.contains("ctm-open")
+    );
+    try {
+      window.AndroidTactBridge.setOverlayOpen(Boolean(state.isOpen || newsOpen || glassOpen));
+    } catch (_) {
+    }
   }
 
   function toggleSheet(open) {
@@ -801,10 +1111,16 @@
     const backdrop = document.getElementById("ctm-backdrop");
     const sheet = document.getElementById("ctm-sheet");
     if (!backdrop || !sheet) return;
+    if (open) {
+      sheet.style.height = "78vh";
+      sheet.style.transform = "";
+    }
     backdrop.classList.toggle("ctm-open", open);
     sheet.classList.toggle("ctm-open", open);
+    syncNativeOverlayState();
     if (open) {
       renderTaskList();
+      requestAnimationFrame(updateTabLens);
     }
   }
 
@@ -1073,39 +1389,6 @@
       return a.localeCompare(b, "ja");
     });
 
-    if (state.selectedPdfFolder !== "__ALL__" && !folderCounts.has(state.selectedPdfFolder)) {
-      state.selectedPdfFolder = "__ALL__";
-    }
-
-    // 上部フォルダ絞り込みチップ
-    const folderBar = document.createElement("div");
-    folderBar.className = "ctm-folder-bar";
-
-    const allChip = document.createElement("button");
-    allChip.type = "button";
-    allChip.className = `ctm-chip${state.selectedPdfFolder === "__ALL__" ? " ctm-chip-on" : ""}`;
-    allChip.textContent = `すべて (${list.length})`;
-    allChip.addEventListener("click", () => {
-      state.selectedPdfFolder = "__ALL__";
-      state.editingPdfFolderId = null;
-      renderFavoritePdfs(container);
-    });
-    folderBar.appendChild(allChip);
-
-    folderNames.forEach((fname) => {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = `ctm-chip${state.selectedPdfFolder === fname ? " ctm-chip-on" : ""}`;
-      chip.textContent = `📁 ${fname} (${folderCounts.get(fname)})`;
-      chip.addEventListener("click", () => {
-        state.selectedPdfFolder = fname;
-        state.editingPdfFolderId = null;
-        renderFavoritePdfs(container);
-      });
-      folderBar.appendChild(chip);
-    });
-    container.appendChild(folderBar);
-
     // 移動先の候補リスト（既存フォルダ＋現在受講中の講義名）
     const candidateFolders = Array.from(
       new Set([
@@ -1115,13 +1398,12 @@
       ])
     ).sort((a, b) => (a === "未分類" ? 1 : b === "未分類" ? -1 : a.localeCompare(b, "ja")));
 
-    const targetFolders =
-      state.selectedPdfFolder === "__ALL__" ? folderNames : [state.selectedPdfFolder];
+    const targetFolders = folderNames;
 
-    // 現在表示対象の資料一覧を算出（一括選択用）
+    // 現在表示対象（展開中フォルダ）の資料一覧を算出（一括選択用）
     const visibleItems = list.filter((it) => {
       const f = (it.folderName || "未分類").trim() || "未分類";
-      return targetFolders.includes(f);
+      return !state.collapsedPdfFolders[f];
     });
 
     // すでに存在しない ID を選択状態から掃除
@@ -1309,19 +1591,189 @@
       container.appendChild(bulkMoveCard);
     }
 
+    if (!state.pdfSelectMode && visibleItems.length > 1) {
+      const hint = document.createElement("p");
+      hint.className = "ctm-drag-hint";
+      hint.textContent = "💡 資料カードを長押しして上下にドラッグすると並べ替えできます";
+      container.appendChild(hint);
+    }
+
+    function persistCurrentPdfOrder() {
+      if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.reorderFavoritePdfs !== "function") {
+        return;
+      }
+      const domIds = Array.from(container.querySelectorAll("[data-ctm-fav-id]")).map((el) =>
+        el.getAttribute("data-ctm-fav-id")
+      );
+      if (domIds.length > 0) {
+        try {
+          window.AndroidTactBridge.reorderFavoritePdfs(JSON.stringify(domIds));
+        } catch (_) {
+        }
+      }
+    }
+
+    function attachLongPressDrag(card, groupEl) {
+      let pressTimer = null;
+      let isDragging = false;
+      let startY = 0;
+      let originY = 0;
+
+      // 長押し時のブラウザ標準メニュー（コピー／リンク共有）を完全防止
+      card.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+      });
+      card.addEventListener("dragstart", (e) => {
+        e.preventDefault();
+      });
+
+      function cancelTimer() {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      }
+
+      function onStart(clientY, target) {
+        // ボタンや入力欄のタップはドラッグ開始しない
+        if (target && target.closest("button, input, select")) return;
+        startY = clientY;
+        originY = clientY;
+        cancelTimer();
+        pressTimer = setTimeout(() => {
+          isDragging = true;
+          originY = startY;
+          card.classList.add("ctm-pdf-card-dragging");
+          card.style.transform = "translateY(0px) scale(1.03)";
+          // ドラッグ中はリスト自体のスクロールを一時ロックし、上下どちらへも確実に動かせるようにする
+          container.style.overflowY = "hidden";
+          // 念のためテキスト選択をクリア
+          try {
+            if (window.getSelection) window.getSelection().removeAllRanges();
+          } catch (_) {
+          }
+          if (navigator.vibrate) {
+            try {
+              navigator.vibrate(25);
+            } catch (_) {
+            }
+          }
+        }, 320);
+      }
+
+      function onMove(clientY, e) {
+        if (!isDragging) {
+          if (Math.abs(clientY - startY) > 10) cancelTimer();
+          return;
+        }
+        if (e && e.cancelable) e.preventDefault();
+
+        let dy = clientY - originY;
+        card.style.transform = `translateY(${dy}px) scale(1.03)`;
+
+        const cardRect = card.getBoundingClientRect();
+        const cardCenterY = cardRect.top + cardRect.height / 2;
+
+        // 上のカードと入れ替え判定
+        const prev = card.previousElementSibling;
+        if (prev && prev.classList.contains("ctm-pdf-card-draggable")) {
+          const prevRect = prev.getBoundingClientRect();
+          if (cardCenterY < prevRect.top + prevRect.height / 2) {
+            const beforeTop = card.getBoundingClientRect().top;
+            groupEl.insertBefore(card, prev);
+            const afterTop = card.getBoundingClientRect().top;
+            // DOM 移動分の座標差を originY に吸収し、指から 1px もジャンプさせない
+            originY += afterTop - beforeTop;
+            dy = clientY - originY;
+            card.style.transform = `translateY(${dy}px) scale(1.03)`;
+            return;
+          }
+        }
+
+        // 下のカードと入れ替え判定
+        const next = card.nextElementSibling;
+        if (next && next.classList.contains("ctm-pdf-card-draggable")) {
+          const nextRect = next.getBoundingClientRect();
+          if (cardCenterY > nextRect.top + nextRect.height / 2) {
+            const beforeTop = card.getBoundingClientRect().top;
+            groupEl.insertBefore(next, card);
+            const afterTop = card.getBoundingClientRect().top;
+            originY += afterTop - beforeTop;
+            dy = clientY - originY;
+            card.style.transform = `translateY(${dy}px) scale(1.03)`;
+          }
+        }
+      }
+
+      function onEnd() {
+        cancelTimer();
+        if (!isDragging) return;
+        isDragging = false;
+        container.style.overflowY = "";
+        card.classList.remove("ctm-pdf-card-dragging");
+        card.style.transform = "";
+        card.setAttribute("data-ctm-just-dragged", "1");
+        setTimeout(() => card.removeAttribute("data-ctm-just-dragged"), 250);
+        persistCurrentPdfOrder();
+      }
+
+      card.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        onStart(e.touches[0].clientY, e.target);
+      }, { passive: true });
+      card.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        onMove(e.touches[0].clientY, e);
+      }, { passive: false });
+      card.addEventListener("touchend", onEnd);
+      card.addEventListener("touchcancel", onEnd);
+    }
+
     targetFolders.forEach((fname) => {
       const itemsInFolder = list.filter((it) => ((it.folderName || "未分類").trim() || "未分類") === fname);
       if (itemsInFolder.length === 0) return;
 
-      const heading = document.createElement("div");
-      heading.className = "ctm-folder-heading";
-      heading.textContent = `📁 ${fname} (${itemsInFolder.length})`;
+      const isCollapsed = Boolean(state.collapsedPdfFolders[fname]);
+      const heading = document.createElement("button");
+      heading.type = "button";
+      heading.className = `ctm-folder-heading${isCollapsed ? " ctm-collapsed" : ""}`;
+      const headingLeft = document.createElement("span");
+      headingLeft.className = "ctm-folder-heading-left";
+      const folderIcon = document.createElement("span");
+      folderIcon.textContent = "📁";
+      const folderTitle = document.createElement("span");
+      folderTitle.textContent = `${fname} (${itemsInFolder.length})`;
+      headingLeft.appendChild(folderIcon);
+      headingLeft.appendChild(folderTitle);
+      const chevron = document.createElement("span");
+      chevron.className = "ctm-folder-chevron";
+      chevron.textContent = "▼";
+      heading.appendChild(headingLeft);
+      heading.appendChild(chevron);
+      heading.addEventListener("click", () => {
+        if (state.collapsedPdfFolders[fname]) {
+          delete state.collapsedPdfFolders[fname];
+        } else {
+          state.collapsedPdfFolders[fname] = true;
+        }
+        renderFavoritePdfs(container);
+      });
       container.appendChild(heading);
+
+      if (isCollapsed) return;
+
+      const groupEl = document.createElement("div");
+      groupEl.className = "ctm-folder-group";
+      container.appendChild(groupEl);
 
       itemsInFolder.forEach((item) => {
         const isChecked = Boolean(state.selectedPdfIds[item.id]);
         const card = document.createElement("div");
-        card.className = "ctm-card ctm-level-normal";
+        card.className = `ctm-card ctm-level-normal${!state.pdfSelectMode ? " ctm-pdf-card-draggable" : ""}`;
+        card.setAttribute("data-ctm-fav-id", item.id);
+        if (!state.pdfSelectMode) {
+          attachLongPressDrag(card, groupEl);
+        }
 
         if (state.pdfSelectMode) {
           const cb = document.createElement("input");
@@ -1363,6 +1815,7 @@
         titleBtn.textContent = item.fileName || "document.pdf";
         titleBtn.addEventListener("click", (e) => {
           e.preventDefault();
+          if (card.getAttribute("data-ctm-just-dragged") === "1") return;
           if (state.pdfSelectMode) {
             if (state.selectedPdfIds[item.id]) {
               delete state.selectedPdfIds[item.id];
@@ -1480,7 +1933,7 @@
         }
 
         card.appendChild(body);
-        container.appendChild(card);
+        groupEl.appendChild(card);
       });
     });
   }
@@ -1498,30 +1951,99 @@
       container.appendChild(permBanner);
     }
 
-    // 0.5. テーマ設定（ライト / ダーク / 端末に合わせる）
+    // 0.5. テーマ設定（ライト / ダーク / 自動：ガラス時は3択スライド式）
+    const isGlassThemeUI = Boolean(state.notifySettings.liquidGlassEnabled);
     const themeCard = document.createElement("div");
     themeCard.className = "ctm-settings-card";
-    themeCard.innerHTML = `
+    if (isGlassThemeUI) {
+      const themeOrder = ["auto", "light", "dark"];
+      const currentIdx = Math.max(0, themeOrder.indexOf(state.notifySettings.themeMode || "auto"));
+      themeCard.innerHTML = `
+        <p class="ctm-settings-title">テーマ（ダークモード）</p>
+        <p class="ctm-settings-desc">TACT 本体とパネルの表示テーマを切り替えます（スライド操作対応）。</p>
+        <div class="ctm-theme-slider ctm-pos-${currentIdx}" id="ctm-theme-slider">
+          <div class="ctm-theme-slider-thumb"></div>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 0 ? "ctm-selected" : ""}" data-theme="auto">自動</button>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 1 ? "ctm-selected" : ""}" data-theme="light">ライト</button>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 2 ? "ctm-selected" : ""}" data-theme="dark">ダーク</button>
+        </div>
+      `;
+      container.appendChild(themeCard);
+      const tSlider = themeCard.querySelector("#ctm-theme-slider");
+      const tThumb = tSlider.querySelector(".ctm-theme-slider-thumb");
+
+      const applyThemeSliderVisual = (idx) => {
+        tSlider.classList.remove("ctm-pos-0", "ctm-pos-1", "ctm-pos-2");
+        tSlider.classList.add(`ctm-pos-${idx}`);
+        tSlider.querySelectorAll(".ctm-icon-slider-btn").forEach((b, i) => {
+          b.classList.toggle("ctm-selected", i === idx);
+        });
+      };
+
+      const commitThemeIdx = (idx) => {
+        const nextMode = themeOrder[idx] || "auto";
+        state.notifySettings.themeMode = nextMode;
+        saveNotifySettings();
+        applyThemeSliderVisual(idx);
+        applyTheme();
+      };
+
+      attachGlassSliderGesture(
+        tSlider,
+        tThumb,
+        () => Math.max(0, themeOrder.indexOf(state.notifySettings.themeMode || "auto")),
+        (idx) => applyThemeSliderVisual(idx),
+        (idx) => commitThemeIdx(idx),
+        3
+      );
+
+      tSlider.querySelectorAll(".ctm-icon-slider-btn").forEach((btn, idx) => {
+        btn.addEventListener("click", () => {
+          if (tSlider.getAttribute("data-ctm-just-slid") === "1") return;
+          commitThemeIdx(idx);
+        });
+      });
+    } else {
+      themeCard.innerHTML = `
+        <div class="ctm-settings-row">
+          <div>
+            <p class="ctm-settings-title">テーマ（ダークモード）</p>
+            <p class="ctm-settings-desc">TACT 本体とパネルの表示テーマを切り替えます。</p>
+          </div>
+          <select class="ctm-select" id="ctm-theme-select">
+            <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
+            <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
+            <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
+          </select>
+        </div>
+      `;
+      container.appendChild(themeCard);
+      themeCard.querySelector("#ctm-theme-select").addEventListener("change", (e) => {
+        state.notifySettings.themeMode = e.target.value;
+        saveNotifySettings();
+        applyTheme();
+        renderNotifySettings(container);
+      });
+    }
+
+    // 0.55. Liquid Glass 設定ボタン（ポップアップを開く）
+    const glassSettingCard = document.createElement("div");
+    glassSettingCard.className = "ctm-settings-card";
+    glassSettingCard.innerHTML = `
       <div class="ctm-settings-row">
         <div>
-          <p class="ctm-settings-title">テーマ（ダークモード）</p>
-          <p class="ctm-settings-desc">課題一覧・設定パネルの表示テーマを切り替えます。</p>
+          <p class="ctm-settings-title">✨ Liquid Glass UI</p>
+          <p class="ctm-settings-desc">現在: <strong>${state.notifySettings.liquidGlassEnabled ? "ON" : "OFF"}</strong>（すりガラス＆バネ動作の実験UI）</p>
         </div>
-        <select class="ctm-select" id="ctm-theme-select">
-          <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
-          <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
-          <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
-        </select>
+        <button type="button" class="ctm-primary-btn" id="ctm-open-glass-modal-btn">設定</button>
       </div>
     `;
-    container.appendChild(themeCard);
-    themeCard.querySelector("#ctm-theme-select").addEventListener("change", (e) => {
-      state.notifySettings.themeMode = e.target.value;
-      saveNotifySettings();
-      applyTheme();
+    container.appendChild(glassSettingCard);
+    glassSettingCard.querySelector("#ctm-open-glass-modal-btn").addEventListener("click", () => {
+      openGlassSettingsModal(container);
     });
 
-    // 0.6. アプリアイコン切替（Android アプリ内のみ）
+    // 0.6. アプリアイコン切替（Android アプリ内のみ：ガラス時はスライド式 UI）
     if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setAppIcon === "function") {
       let currentIcon = "light";
       try {
@@ -1529,34 +2051,92 @@
       } catch (_) {
         currentIcon = "light";
       }
+      const isGlassMode = Boolean(state.notifySettings.liquidGlassEnabled);
       const iconCard = document.createElement("div");
       iconCard.className = "ctm-settings-card";
-      iconCard.innerHTML = `
-        <p class="ctm-settings-title">アプリアイコン</p>
-        <p class="ctm-settings-desc">ホーム画面のアイコンを白・黒から選べます（反映に数秒かかることがあります）。</p>
-        <div class="ctm-icon-option-row">
-          <button type="button" class="ctm-icon-option ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
-            <span class="ctm-icon-preview ctm-icon-preview-light">T</span>
-            <span>白（デフォルト）</span>
-          </button>
-          <button type="button" class="ctm-icon-option ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
-            <span class="ctm-icon-preview ctm-icon-preview-dark">T</span>
-            <span>黒</span>
-          </button>
-        </div>
-      `;
-      container.appendChild(iconCard);
-      iconCard.querySelectorAll(".ctm-icon-option").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const mode = btn.getAttribute("data-icon");
+
+      if (isGlassMode) {
+        iconCard.innerHTML = `
+          <p class="ctm-settings-title">アプリアイコン</p>
+          <p class="ctm-settings-desc">スライドして白・黒を切り替えられます（ホーム画面への反映に数秒かかることがあります）。</p>
+          <div class="ctm-icon-slider ${currentIcon === "dark" ? "ctm-slider-dark" : ""}" id="ctm-icon-slider">
+            <div class="ctm-icon-slider-thumb"></div>
+            <button type="button" class="ctm-icon-slider-btn ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
+              <span class="ctm-icon-dot ctm-icon-preview-light">T</span>
+              <span>白（デフォルト）</span>
+            </button>
+            <button type="button" class="ctm-icon-slider-btn ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
+              <span class="ctm-icon-dot ctm-icon-preview-dark">T</span>
+              <span>黒</span>
+            </button>
+          </div>
+        `;
+        container.appendChild(iconCard);
+        const slider = iconCard.querySelector("#ctm-icon-slider");
+        const thumb = slider.querySelector(".ctm-icon-slider-thumb");
+        let activeIconMode = currentIcon;
+
+        const applyIconVisual = (mode) => {
+          slider.classList.toggle("ctm-slider-dark", mode === "dark");
+          iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((b) => {
+            b.classList.toggle("ctm-selected", b.getAttribute("data-icon") === mode);
+          });
+        };
+
+        const commitIconMode = (mode) => {
+          activeIconMode = mode;
+          applyIconVisual(mode);
           try {
             window.AndroidTactBridge.setAppIcon(mode);
           } catch (_) {
-            // 無視
           }
-          renderNotifySettings(container);
+        };
+
+        attachGlassSliderGesture(
+          slider,
+          thumb,
+          () => (activeIconMode === "dark" ? 1 : 0),
+          (idx) => applyIconVisual(idx === 1 ? "dark" : "light"),
+          (idx) => {
+            const nextMode = idx === 1 ? "dark" : "light";
+            if (nextMode !== activeIconMode) commitIconMode(nextMode);
+            else applyIconVisual(activeIconMode);
+          }
+        );
+
+        iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (slider.getAttribute("data-ctm-just-slid") === "1") return;
+            commitIconMode(btn.getAttribute("data-icon"));
+          });
         });
-      });
+      } else {
+        iconCard.innerHTML = `
+          <p class="ctm-settings-title">アプリアイコン</p>
+          <p class="ctm-settings-desc">ホーム画面のアイコンを白・黒から選べます（反映に数秒かかることがあります）。</p>
+          <div class="ctm-icon-option-row">
+            <button type="button" class="ctm-icon-option ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
+              <span class="ctm-icon-preview ctm-icon-preview-light">T</span>
+              <span>白（デフォルト）</span>
+            </button>
+            <button type="button" class="ctm-icon-option ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
+              <span class="ctm-icon-preview ctm-icon-preview-dark">T</span>
+              <span>黒</span>
+            </button>
+          </div>
+        `;
+        container.appendChild(iconCard);
+        iconCard.querySelectorAll(".ctm-icon-option").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mode = btn.getAttribute("data-icon");
+            try {
+              window.AndroidTactBridge.setAppIcon(mode);
+            } catch (_) {
+            }
+            renderNotifySettings(container);
+          });
+        });
+      }
     }
 
     // Android アプリ以外の環境（Userscript等）では通知設定セクションは省略
@@ -1963,11 +2543,40 @@
   // =========================================================
   function observeCourseDrawer() {
     let timer = null;
-    const observer = new MutationObserver(() => {
+    const isInternalCtmNode = (node) => {
+      if (!node || node.nodeType !== 1) return false;
+      return Boolean(
+        node.id === "ctm-fab" ||
+        node.id === "ctm-backdrop" ||
+        node.id === "ctm-sheet" ||
+        node.id === "ctm-news-backdrop" ||
+        node.id === "ctm-glass-backdrop" ||
+        node.classList?.contains("ctm-course-badge") ||
+        node.classList?.contains("ctm-star-btn") ||
+        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop")
+      );
+    };
+    const observer = new MutationObserver((mutations) => {
+      // ボトムシート・モーダル内部の操作や自前バッジ追加だけの変化は無視して負荷を防ぐ
+      const hasExternalChange = mutations.some((m) => {
+        if (isInternalCtmNode(m.target)) return false;
+        if (m.addedNodes && m.addedNodes.length > 0) {
+          return Array.from(m.addedNodes).some((n) => !isInternalCtmNode(n));
+        }
+        return true;
+      });
+      if (!hasExternalChange) return;
+
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         highlightCourseLists();
         injectResourceStarButtons();
+        const mode = state.notifySettings.themeMode || "auto";
+        const prefersDark =
+          window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const isDarkNow = mode === "dark" || (mode === "auto" && prefersDark);
+        syncIframeDarkTheme(isDarkNow);
+        syncAutoDarkWhiteElements(isDarkNow);
       }, 150);
     });
     observer.observe(document.body, {
@@ -2021,6 +2630,113 @@
       // 無視
     }
   };
+
+  // =========================================================
+  // Liquid Glass 設定ポップアップ（説明＋お試しボタン＋緑/赤ガラススライド ON/OFF）
+  // =========================================================
+  function openGlassSettingsModal(settingsContainer) {
+    let backdrop = document.getElementById("ctm-glass-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "ctm-glass-backdrop";
+      backdrop.innerHTML = `
+        <div id="ctm-glass-modal" role="dialog" aria-label="Liquid Glass 設定">
+          <div class="ctm-glass-modal-head">
+            <h3 class="ctm-glass-modal-title">✨ Liquid Glass 設定</h3>
+            <button type="button" class="ctm-icon-btn" id="ctm-glass-close-btn">閉じる</button>
+          </div>
+          <div class="ctm-glass-modal-body">
+            <p class="ctm-glass-desc">
+              背後の画面が透けるすりガラスの質感、光沢のあるガラスリム、バネのように滑らかに移動するタブレンズを楽しめる UI モードです。ライト／ダークテーマと自由に組み合わせられます。
+            </p>
+            <div class="ctm-glass-try-wrap">
+              <button type="button" class="ctm-glass-try-btn" id="ctm-glass-try-btn">✨ タップしてお試し</button>
+              <span class="ctm-glass-try-msg" id="ctm-glass-try-msg">押すとガラスボタンの弾む感触を試せます</span>
+            </div>
+            <div>
+              <p class="ctm-settings-title" style="margin-bottom:8px;">Liquid Glass UI の切り替え</p>
+              <div class="ctm-glass-toggle-slider" id="ctm-glass-toggle-slider">
+                <div class="ctm-glass-toggle-thumb"></div>
+                <button type="button" class="ctm-glass-toggle-btn" data-val="on">ON</button>
+                <button type="button" class="ctm-glass-toggle-btn" data-val="off">OFF</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeGlassSettingsModal();
+      });
+      backdrop.querySelector("#ctm-glass-close-btn").addEventListener("click", closeGlassSettingsModal);
+
+      let tryCount = 0;
+      const tryMessages = [
+        "✨ ぷっくり弾むガラスの感触です！",
+        "💎 光沢リムとすりガラスが反映されます",
+        "🫧 タブ切替もガラスレンズで滑らかに動きます",
+      ];
+      backdrop.querySelector("#ctm-glass-try-btn").addEventListener("click", () => {
+        const msgEl = backdrop.querySelector("#ctm-glass-try-msg");
+        if (msgEl) msgEl.textContent = tryMessages[tryCount % tryMessages.length];
+        tryCount++;
+      });
+    }
+
+    const slider = backdrop.querySelector("#ctm-glass-toggle-slider");
+    const thumb = slider.querySelector(".ctm-glass-toggle-thumb");
+    const syncSliderVisual = (overrideOn) => {
+      const isOn = typeof overrideOn === "boolean" ? overrideOn : Boolean(state.notifySettings.liquidGlassEnabled);
+      slider.classList.toggle("ctm-state-on", isOn);
+      slider.classList.toggle("ctm-state-off", !isOn);
+      slider.querySelectorAll(".ctm-glass-toggle-btn").forEach((b) => {
+        const val = b.getAttribute("data-val");
+        b.classList.toggle("ctm-selected", (isOn && val === "on") || (!isOn && val === "off"));
+      });
+    };
+    syncSliderVisual();
+
+    const commitGlassState = (nextOn) => {
+      state.notifySettings.liquidGlassEnabled = nextOn;
+      saveNotifySettings();
+      applyTheme();
+      syncSliderVisual();
+      requestAnimationFrame(updateTabLens);
+      const listEl = document.getElementById("ctm-list") || settingsContainer;
+      if (listEl && state.activeTab === "settings") {
+        renderNotifySettings(listEl);
+      }
+    };
+
+    if (!slider.getAttribute("data-ctm-gesture-bound")) {
+      slider.setAttribute("data-ctm-gesture-bound", "1");
+      attachGlassSliderGesture(
+        slider,
+        thumb,
+        () => (state.notifySettings.liquidGlassEnabled ? 0 : 1),
+        (idx) => syncSliderVisual(idx === 0),
+        (idx) => commitGlassState(idx === 0)
+      );
+    }
+
+    slider.querySelectorAll(".ctm-glass-toggle-btn").forEach((btn) => {
+      btn.onclick = () => {
+        if (slider.getAttribute("data-ctm-just-slid") === "1") return;
+        commitGlassState(btn.getAttribute("data-val") === "on");
+      };
+    });
+
+    backdrop.classList.add("ctm-open");
+    applyTheme();
+    syncNativeOverlayState();
+  }
+
+  function closeGlassSettingsModal() {
+    const backdrop = document.getElementById("ctm-glass-backdrop");
+    if (backdrop) backdrop.classList.remove("ctm-open");
+    syncNativeOverlayState();
+  }
 
   // =========================================================
   // アップデートお知らせモーダル（最新表示＋左サイドバーで過去10件切替）
@@ -2088,12 +2804,14 @@
     applyTheme();
     const backdrop = document.getElementById("ctm-news-backdrop");
     if (backdrop) backdrop.classList.add("ctm-open");
+    syncNativeOverlayState();
     markLatestNewsSeen();
   }
 
   function closeNewsModal() {
     const backdrop = document.getElementById("ctm-news-backdrop");
     if (backdrop) backdrop.classList.remove("ctm-open");
+    syncNativeOverlayState();
     markLatestNewsSeen();
   }
 
@@ -2131,20 +2849,27 @@
     loadAllData(false);
     maybeShowNewsAfterUpdate();
 
-    // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック
+    // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック（実験版 -exp は除く）
     if (
       !state.updateCheckedOnce &&
       window.AndroidTactBridge &&
       typeof window.AndroidTactBridge.checkForUpdate === "function"
     ) {
-      state.updateCheckedOnce = true;
-      setTimeout(() => {
-        try {
-          window.AndroidTactBridge.checkForUpdate(true);
-        } catch (_) {
-          // 無視
-        }
-      }, 2500);
+      let ver = "";
+      try {
+        ver = window.AndroidTactBridge.getAppVersion() || "";
+      } catch (_) {
+      }
+      if (!ver.includes("exp")) {
+        state.updateCheckedOnce = true;
+        setTimeout(() => {
+          try {
+            window.AndroidTactBridge.checkForUpdate(true);
+          } catch (_) {
+            // 無視
+          }
+        }, 2500);
+      }
     }
   }
 

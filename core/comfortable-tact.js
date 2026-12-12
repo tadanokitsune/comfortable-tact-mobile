@@ -83,6 +83,7 @@
     notifyNewAssignments: true,
     syncIntervalHours: 6, // デフォルト: 6時間おき
     themeMode: "auto",    // auto | light | dark
+    liquidGlassEnabled: true, // Liquid Glass UI の ON / OFF（テーマとは独立）
     offsetsMinutes: [1440, 180, 60], // デフォルト: 24時間前 / 3時間前 / 1時間前
   };
 
@@ -119,6 +120,7 @@
     updateCheckedOnce: false,
     updateStatusText: "",
     selectedPdfFolder: "__ALL__",
+    collapsedPdfFolders: {}, // { [folderName]: true }
     editingPdfFolderId: null,
     pdfSelectMode: false,
     selectedPdfIds: {},
@@ -137,33 +139,232 @@
         notifyNewAssignments: DEFAULT_NOTIFY_SETTINGS.notifyNewAssignments,
         syncIntervalHours: DEFAULT_NOTIFY_SETTINGS.syncIntervalHours,
         themeMode: DEFAULT_NOTIFY_SETTINGS.themeMode,
+        liquidGlassEnabled: DEFAULT_NOTIFY_SETTINGS.liquidGlassEnabled,
         offsetsMinutes: [...DEFAULT_NOTIFY_SETTINGS.offsetsMinutes],
       };
     }
     const rawHours = Number(saved.syncIntervalHours);
     const syncIntervalHours =
       Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : DEFAULT_NOTIFY_SETTINGS.syncIntervalHours;
-    const themeMode = ["auto", "light", "dark"].includes(saved.themeMode) ? saved.themeMode : "auto";
+    // 旧実験設定 (glass-auto / glass-light / glass-dark) からの自動移行もサポート
+    let rawTheme = String(saved.themeMode || "auto");
+    let migratedGlass =
+      typeof saved.liquidGlassEnabled === "boolean"
+        ? saved.liquidGlassEnabled
+        : DEFAULT_NOTIFY_SETTINGS.liquidGlassEnabled;
+    if (rawTheme.startsWith("glass-")) {
+      migratedGlass = true;
+      rawTheme = rawTheme.replace("glass-", "");
+    }
+    const themeMode = ["auto", "light", "dark"].includes(rawTheme) ? rawTheme : "auto";
     return {
       enabled: saved.enabled !== false,
       notifyNewAssignments: saved.notifyNewAssignments !== false,
       syncIntervalHours,
       themeMode,
+      liquidGlassEnabled: migratedGlass,
       offsetsMinutes: saved.offsetsMinutes
         .map((n) => Number(n))
         .filter((n) => Number.isFinite(n) && n > 0),
     };
   }
 
+  // N択（2択・3択）ガラススライダーの左右ドラッグ操作ヘルパー
+  function attachGlassSliderGesture(sliderEl, thumbEl, getIndex, onPreviewIndex, onCommitIndex, count = 2) {
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startIdx = 0;
+    let currentPos = 0;
+    const maxIdx = Math.max(1, count - 1);
+
+    sliderEl.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      dragging = true;
+      moved = false;
+      startX = e.touches[0].clientX;
+      startIdx = Math.max(0, Math.min(maxIdx, getIndex()));
+      currentPos = startIdx;
+      thumbEl.style.transition = "none";
+    }, { passive: true });
+
+    sliderEl.addEventListener("touchmove", (e) => {
+      if (!dragging || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      if (Math.abs(dx) > 6) {
+        moved = true;
+        if (e.cancelable) e.preventDefault();
+      }
+      if (!moved) return;
+      const segWidth = Math.max(32, (sliderEl.clientWidth - 8) / count);
+      currentPos = Math.max(0, Math.min(maxIdx, startIdx + dx / segWidth));
+      thumbEl.style.transform = `translateX(${currentPos * 100}%)`;
+      if (typeof onPreviewIndex === "function") {
+        onPreviewIndex(Math.round(currentPos));
+      }
+    }, { passive: false });
+
+    const finish = () => {
+      if (!dragging) return;
+      dragging = false;
+      thumbEl.style.transition = "";
+      thumbEl.style.transform = "";
+      if (moved) {
+        sliderEl.setAttribute("data-ctm-just-slid", "1");
+        setTimeout(() => sliderEl.removeAttribute("data-ctm-just-slid"), 220);
+        const nextIdx = Math.max(0, Math.min(maxIdx, Math.round(currentPos)));
+        onCommitIndex(nextIdx);
+      }
+    };
+
+    sliderEl.addEventListener("touchend", finish);
+    sliderEl.addEventListener("touchcancel", finish);
+  }
+
+  function isLightRgbBackground(bgStr) {
+    if (!bgStr || bgStr === "transparent") return false;
+    const m = bgStr.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/);
+    if (!m) return false;
+    const r = Number(m[1]);
+    const g = Number(m[2]);
+    const b = Number(m[3]);
+    const a = m[4] !== undefined ? Number(m[4]) : 1;
+    if (a < 0.35) return false;
+    // 白〜極薄グレー (RGB すべて 210 以上) を検出
+    return r >= 210 && g >= 210 && b >= 210;
+  }
+
+  function syncAutoDarkWhiteElements(isDark) {
+    if (!isDark) {
+      document.querySelectorAll('[data-ctm-auto-dark="1"]').forEach((el) => {
+        el.removeAttribute("data-ctm-auto-dark");
+      });
+      return;
+    }
+    const candidates = document.querySelectorAll(
+      "header, nav, section, article, aside, main, div, ul, ol, li, dl, dt, dd, p, h1, h2, h3, h4, h5, h6, a, button, span, label, form, table, caption, thead, tbody, tr, td, th, fieldset, legend"
+    );
+    candidates.forEach((el) => {
+      if (
+        el.id === "ctm-fab" ||
+        el.id === "ctm-backdrop" ||
+        el.id === "ctm-sheet" ||
+        el.id === "ctm-news-backdrop" ||
+        el.id === "ctm-glass-backdrop" ||
+        el.closest("#ctm-fab, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop") ||
+        el.classList.contains("ctm-course-highlighted") ||
+        el.classList.contains("ctm-course-badge") ||
+        el.classList.contains("ctm-star-btn") ||
+        el.closest(".Mrphs-headerLogo, .Mrphs-topHeader, #headerMax")
+      ) {
+        return;
+      }
+      if (el.getAttribute("data-ctm-auto-dark") === "1") return;
+      try {
+        const bg = window.getComputedStyle(el).backgroundColor;
+        if (isLightRgbBackground(bg)) {
+          el.setAttribute("data-ctm-auto-dark", "1");
+        }
+      } catch (_) {
+      }
+    });
+  }
+
+  function syncIframeDarkTheme(isDark) {
+    const iframes = document.querySelectorAll("iframe");
+    iframes.forEach((frame) => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.documentElement) return;
+        let styleEl = doc.getElementById("ctm-iframe-dark-style");
+        if (isDark) {
+          if (!styleEl) {
+            styleEl = doc.createElement("style");
+            styleEl.id = "ctm-iframe-dark-style";
+            styleEl.textContent =
+              "html,body,.portletBody,div,section,article,nav,ul,ol,li,table,tr,td,th{background-color:#1a1f2b!important;background-image:none!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
+              "a{color:#93c5fd!important;background-color:transparent!important;}" +
+              ".navIntraTool,.navIntraTool li,.navIntraTool li span,.navIntraTool li a,.nav-tabs,.nav-tabs li,.nav-tabs li a{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}" +
+              "input,textarea,select,button,.button,.btn{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}";
+            (doc.head || doc.documentElement).appendChild(styleEl);
+          }
+        } else {
+          if (styleEl) styleEl.remove();
+          const iframeEarly = doc.getElementById("ctm-early-dark");
+          if (iframeEarly) iframeEarly.remove();
+          doc.documentElement.classList.remove("ctm-page-dark");
+        }
+      } catch (_) {
+        // クロスオリジン iframe はスキップ
+      }
+    });
+  }
+
   function applyTheme() {
     const mode = state.notifySettings.themeMode || "auto";
     const prefersDark =
       window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isGlass = Boolean(state.notifySettings.liquidGlassEnabled);
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
+
+    // 先行ダークシールド(#ctm-early-dark)が有効なまま getComputedStyle を測ると
+    // 本来白い要素を検出できなくなるため、同一同期フレーム内で一時無効化してスキャンし、
+    // 1フレームも白く見せずに正式なダークスタイルへ引き継ぐ
+    const earlyDarkStyle = document.getElementById("ctm-early-dark");
+    if (earlyDarkStyle) {
+      earlyDarkStyle.disabled = true;
+    }
+
+    // TACT ページ本体＆同一オリジン iframe（お知らせ・本日のメッセージ等）もダークモードに連動
+    document.documentElement.classList.toggle("ctm-page-dark", isDark);
+    syncIframeDarkTheme(isDark);
+    syncAutoDarkWhiteElements(isDark);
+
+    if (earlyDarkStyle) {
+      earlyDarkStyle.remove();
+    }
+    if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setDarkThemeActive === "function") {
+      try {
+        window.AndroidTactBridge.setDarkThemeActive(isDark);
+      } catch (_) {
+      }
+    }
+
+    const fab = document.getElementById("ctm-fab");
+    if (fab) {
+      fab.classList.toggle("ctm-glass", isGlass);
+      fab.classList.toggle("ctm-dark", isDark);
+    }
+    const backdrop = document.getElementById("ctm-backdrop");
+    if (backdrop) {
+      backdrop.classList.toggle("ctm-glass-backdrop", isGlass);
+    }
     const sheet = document.getElementById("ctm-sheet");
-    if (sheet) sheet.classList.toggle("ctm-dark", isDark);
+    if (sheet) {
+      sheet.classList.toggle("ctm-glass", isGlass);
+      sheet.classList.toggle("ctm-dark", isDark);
+    }
     const newsModal = document.getElementById("ctm-news-modal");
-    if (newsModal) newsModal.classList.toggle("ctm-dark", isDark);
+    if (newsModal) {
+      newsModal.classList.toggle("ctm-glass", isGlass);
+      newsModal.classList.toggle("ctm-dark", isDark);
+    }
+    const glassModal = document.getElementById("ctm-glass-modal");
+    if (glassModal) {
+      glassModal.classList.toggle("ctm-glass", isGlass);
+      glassModal.classList.toggle("ctm-dark", isDark);
+    }
+    updateTabLens();
+  }
+
+  function updateTabLens() {
+    const tabsEl = document.getElementById("ctm-tabs");
+    const lens = document.getElementById("ctm-tab-lens");
+    if (!tabsEl || !lens) return;
+    const activeBtn = tabsEl.querySelector(".ctm-tab.ctm-active");
+    if (!activeBtn) return;
+    lens.style.width = `${activeBtn.offsetWidth}px`;
+    lens.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
   }
 
   function hasNativeNotificationPermission() {
@@ -746,8 +947,10 @@
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-label", "TACT 課題・小テスト一覧");
     sheet.innerHTML = `
-      <div class="ctm-sheet-handle"></div>
-      <div class="ctm-sheet-header">
+      <div class="ctm-sheet-handle-area" id="ctm-sheet-handle-area">
+        <div class="ctm-sheet-handle"></div>
+      </div>
+      <div class="ctm-sheet-header" id="ctm-sheet-header">
         <div class="ctm-sheet-title-wrap">
           <h2 class="ctm-sheet-title">課題・小テスト一覧</h2>
           <span class="ctm-sheet-updated" id="ctm-updated-label">読み込み待機中</span>
@@ -760,6 +963,7 @@
       </div>
       <div class="ctm-status-bar" id="ctm-status-bar"></div>
       <div class="ctm-tabs" id="ctm-tabs">
+        <div class="ctm-tab-lens" id="ctm-tab-lens"></div>
         <button type="button" class="ctm-tab ctm-active" data-tab="all">すべて</button>
         <button type="button" class="ctm-tab" data-tab="assignment">課題</button>
         <button type="button" class="ctm-tab" data-tab="quiz">小テスト</button>
@@ -775,6 +979,7 @@
     document.getElementById("ctm-close-btn").addEventListener("click", () => toggleSheet(false));
     document.getElementById("ctm-refresh-btn").addEventListener("click", () => loadAllData(true));
     document.getElementById("ctm-news-btn").addEventListener("click", () => openNewsModal(0));
+    setupSheetHandleDrag(sheet);
     document.getElementById("ctm-tabs").addEventListener("click", (e) => {
       const btn = e.target.closest(".ctm-tab");
       if (!btn) return;
@@ -782,8 +987,113 @@
       document.querySelectorAll(".ctm-tab").forEach((el) => {
         el.classList.toggle("ctm-active", el === btn);
       });
+      updateTabLens();
       renderTaskList();
     });
+  }
+
+  function setupSheetHandleDrag(sheet) {
+    const handleArea = document.getElementById("ctm-sheet-handle-area");
+    const header = document.getElementById("ctm-sheet-header");
+    const dragTargets = [handleArea, header].filter(Boolean);
+    if (dragTargets.length === 0) return;
+
+    let dragging = false;
+    let startY = 0;
+    let startHeight = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velocityY = 0;
+
+    function onStart(clientY, target) {
+      if (target && target.closest("button, a, input, select")) return;
+      dragging = true;
+      startY = clientY;
+      lastY = clientY;
+      lastTime = Date.now();
+      velocityY = 0;
+      startHeight = sheet.getBoundingClientRect().height;
+      sheet.classList.add("ctm-sheet-dragging");
+    }
+
+    function onMove(clientY, e) {
+      if (!dragging) return;
+      if (e && e.cancelable) e.preventDefault();
+
+      const now = Date.now();
+      const dt = Math.max(1, now - lastTime);
+      velocityY = (clientY - lastY) / dt; // px/ms（下向きが正）
+      lastY = clientY;
+      lastTime = now;
+
+      const vh = window.innerHeight || 700;
+      const maxH = Math.round(vh * 0.92);
+      const minSnapH = Math.round(vh * 0.34);
+      const deltaY = clientY - startY;
+      const desiredH = startHeight - deltaY;
+
+      if (desiredH >= minSnapH) {
+        // 通常の高さリサイズ（34vh 〜 92vh）
+        const clampedH = Math.min(maxH, desiredH);
+        sheet.style.height = `${clampedH}px`;
+        sheet.style.transform = "translateY(0px)";
+      } else {
+        // 最小高さを下回ったらそのまま画面下へスライドして閉じる準備
+        sheet.style.height = `${minSnapH}px`;
+        const pushDown = Math.max(0, minSnapH - desiredH);
+        sheet.style.transform = `translateY(${pushDown}px)`;
+      }
+    }
+
+    function onEnd() {
+      if (!dragging) return;
+      dragging = false;
+      sheet.classList.remove("ctm-sheet-dragging");
+
+      const vh = window.innerHeight || 700;
+      const rect = sheet.getBoundingClientRect();
+      const visibleHeight = vh - rect.top;
+
+      // 画面下側（28vh 未満）まで下げた、または下方向に勢いよくスワイプしたら閉じる
+      if (visibleHeight < vh * 0.28 || (velocityY > 0.65 && lastY - startY > 60)) {
+        sheet.style.transform = "";
+        toggleSheet(false);
+      } else {
+        // 現在の高さでピタッと留める
+        const clampedH = Math.min(Math.round(vh * 0.92), Math.max(Math.round(vh * 0.38), Math.round(visibleHeight)));
+        sheet.style.height = `${clampedH}px`;
+        sheet.style.transform = "";
+      }
+    }
+
+    dragTargets.forEach((el) => {
+      el.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        onStart(e.touches[0].clientY, e.target);
+      }, { passive: true });
+      el.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        onMove(e.touches[0].clientY, e);
+      }, { passive: false });
+      el.addEventListener("touchend", onEnd);
+      el.addEventListener("touchcancel", onEnd);
+    });
+  }
+
+  function syncNativeOverlayState() {
+    if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.setOverlayOpen !== "function") {
+      return;
+    }
+    const newsOpen = Boolean(
+      document.getElementById("ctm-news-backdrop")?.classList.contains("ctm-open")
+    );
+    const glassOpen = Boolean(
+      document.getElementById("ctm-glass-backdrop")?.classList.contains("ctm-open")
+    );
+    try {
+      window.AndroidTactBridge.setOverlayOpen(Boolean(state.isOpen || newsOpen || glassOpen));
+    } catch (_) {
+    }
   }
 
   function toggleSheet(open) {
@@ -791,10 +1101,16 @@
     const backdrop = document.getElementById("ctm-backdrop");
     const sheet = document.getElementById("ctm-sheet");
     if (!backdrop || !sheet) return;
+    if (open) {
+      sheet.style.height = "78vh";
+      sheet.style.transform = "";
+    }
     backdrop.classList.toggle("ctm-open", open);
     sheet.classList.toggle("ctm-open", open);
+    syncNativeOverlayState();
     if (open) {
       renderTaskList();
+      requestAnimationFrame(updateTabLens);
     }
   }
 
@@ -1063,39 +1379,6 @@
       return a.localeCompare(b, "ja");
     });
 
-    if (state.selectedPdfFolder !== "__ALL__" && !folderCounts.has(state.selectedPdfFolder)) {
-      state.selectedPdfFolder = "__ALL__";
-    }
-
-    // 上部フォルダ絞り込みチップ
-    const folderBar = document.createElement("div");
-    folderBar.className = "ctm-folder-bar";
-
-    const allChip = document.createElement("button");
-    allChip.type = "button";
-    allChip.className = `ctm-chip${state.selectedPdfFolder === "__ALL__" ? " ctm-chip-on" : ""}`;
-    allChip.textContent = `すべて (${list.length})`;
-    allChip.addEventListener("click", () => {
-      state.selectedPdfFolder = "__ALL__";
-      state.editingPdfFolderId = null;
-      renderFavoritePdfs(container);
-    });
-    folderBar.appendChild(allChip);
-
-    folderNames.forEach((fname) => {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = `ctm-chip${state.selectedPdfFolder === fname ? " ctm-chip-on" : ""}`;
-      chip.textContent = `📁 ${fname} (${folderCounts.get(fname)})`;
-      chip.addEventListener("click", () => {
-        state.selectedPdfFolder = fname;
-        state.editingPdfFolderId = null;
-        renderFavoritePdfs(container);
-      });
-      folderBar.appendChild(chip);
-    });
-    container.appendChild(folderBar);
-
     // 移動先の候補リスト（既存フォルダ＋現在受講中の講義名）
     const candidateFolders = Array.from(
       new Set([
@@ -1105,13 +1388,12 @@
       ])
     ).sort((a, b) => (a === "未分類" ? 1 : b === "未分類" ? -1 : a.localeCompare(b, "ja")));
 
-    const targetFolders =
-      state.selectedPdfFolder === "__ALL__" ? folderNames : [state.selectedPdfFolder];
+    const targetFolders = folderNames;
 
-    // 現在表示対象の資料一覧を算出（一括選択用）
+    // 現在表示対象（展開中フォルダ）の資料一覧を算出（一括選択用）
     const visibleItems = list.filter((it) => {
       const f = (it.folderName || "未分類").trim() || "未分類";
-      return targetFolders.includes(f);
+      return !state.collapsedPdfFolders[f];
     });
 
     // すでに存在しない ID を選択状態から掃除
@@ -1299,19 +1581,189 @@
       container.appendChild(bulkMoveCard);
     }
 
+    if (!state.pdfSelectMode && visibleItems.length > 1) {
+      const hint = document.createElement("p");
+      hint.className = "ctm-drag-hint";
+      hint.textContent = "💡 資料カードを長押しして上下にドラッグすると並べ替えできます";
+      container.appendChild(hint);
+    }
+
+    function persistCurrentPdfOrder() {
+      if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.reorderFavoritePdfs !== "function") {
+        return;
+      }
+      const domIds = Array.from(container.querySelectorAll("[data-ctm-fav-id]")).map((el) =>
+        el.getAttribute("data-ctm-fav-id")
+      );
+      if (domIds.length > 0) {
+        try {
+          window.AndroidTactBridge.reorderFavoritePdfs(JSON.stringify(domIds));
+        } catch (_) {
+        }
+      }
+    }
+
+    function attachLongPressDrag(card, groupEl) {
+      let pressTimer = null;
+      let isDragging = false;
+      let startY = 0;
+      let originY = 0;
+
+      // 長押し時のブラウザ標準メニュー（コピー／リンク共有）を完全防止
+      card.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+      });
+      card.addEventListener("dragstart", (e) => {
+        e.preventDefault();
+      });
+
+      function cancelTimer() {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      }
+
+      function onStart(clientY, target) {
+        // ボタンや入力欄のタップはドラッグ開始しない
+        if (target && target.closest("button, input, select")) return;
+        startY = clientY;
+        originY = clientY;
+        cancelTimer();
+        pressTimer = setTimeout(() => {
+          isDragging = true;
+          originY = startY;
+          card.classList.add("ctm-pdf-card-dragging");
+          card.style.transform = "translateY(0px) scale(1.03)";
+          // ドラッグ中はリスト自体のスクロールを一時ロックし、上下どちらへも確実に動かせるようにする
+          container.style.overflowY = "hidden";
+          // 念のためテキスト選択をクリア
+          try {
+            if (window.getSelection) window.getSelection().removeAllRanges();
+          } catch (_) {
+          }
+          if (navigator.vibrate) {
+            try {
+              navigator.vibrate(25);
+            } catch (_) {
+            }
+          }
+        }, 320);
+      }
+
+      function onMove(clientY, e) {
+        if (!isDragging) {
+          if (Math.abs(clientY - startY) > 10) cancelTimer();
+          return;
+        }
+        if (e && e.cancelable) e.preventDefault();
+
+        let dy = clientY - originY;
+        card.style.transform = `translateY(${dy}px) scale(1.03)`;
+
+        const cardRect = card.getBoundingClientRect();
+        const cardCenterY = cardRect.top + cardRect.height / 2;
+
+        // 上のカードと入れ替え判定
+        const prev = card.previousElementSibling;
+        if (prev && prev.classList.contains("ctm-pdf-card-draggable")) {
+          const prevRect = prev.getBoundingClientRect();
+          if (cardCenterY < prevRect.top + prevRect.height / 2) {
+            const beforeTop = card.getBoundingClientRect().top;
+            groupEl.insertBefore(card, prev);
+            const afterTop = card.getBoundingClientRect().top;
+            // DOM 移動分の座標差を originY に吸収し、指から 1px もジャンプさせない
+            originY += afterTop - beforeTop;
+            dy = clientY - originY;
+            card.style.transform = `translateY(${dy}px) scale(1.03)`;
+            return;
+          }
+        }
+
+        // 下のカードと入れ替え判定
+        const next = card.nextElementSibling;
+        if (next && next.classList.contains("ctm-pdf-card-draggable")) {
+          const nextRect = next.getBoundingClientRect();
+          if (cardCenterY > nextRect.top + nextRect.height / 2) {
+            const beforeTop = card.getBoundingClientRect().top;
+            groupEl.insertBefore(next, card);
+            const afterTop = card.getBoundingClientRect().top;
+            originY += afterTop - beforeTop;
+            dy = clientY - originY;
+            card.style.transform = `translateY(${dy}px) scale(1.03)`;
+          }
+        }
+      }
+
+      function onEnd() {
+        cancelTimer();
+        if (!isDragging) return;
+        isDragging = false;
+        container.style.overflowY = "";
+        card.classList.remove("ctm-pdf-card-dragging");
+        card.style.transform = "";
+        card.setAttribute("data-ctm-just-dragged", "1");
+        setTimeout(() => card.removeAttribute("data-ctm-just-dragged"), 250);
+        persistCurrentPdfOrder();
+      }
+
+      card.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        onStart(e.touches[0].clientY, e.target);
+      }, { passive: true });
+      card.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        onMove(e.touches[0].clientY, e);
+      }, { passive: false });
+      card.addEventListener("touchend", onEnd);
+      card.addEventListener("touchcancel", onEnd);
+    }
+
     targetFolders.forEach((fname) => {
       const itemsInFolder = list.filter((it) => ((it.folderName || "未分類").trim() || "未分類") === fname);
       if (itemsInFolder.length === 0) return;
 
-      const heading = document.createElement("div");
-      heading.className = "ctm-folder-heading";
-      heading.textContent = `📁 ${fname} (${itemsInFolder.length})`;
+      const isCollapsed = Boolean(state.collapsedPdfFolders[fname]);
+      const heading = document.createElement("button");
+      heading.type = "button";
+      heading.className = `ctm-folder-heading${isCollapsed ? " ctm-collapsed" : ""}`;
+      const headingLeft = document.createElement("span");
+      headingLeft.className = "ctm-folder-heading-left";
+      const folderIcon = document.createElement("span");
+      folderIcon.textContent = "📁";
+      const folderTitle = document.createElement("span");
+      folderTitle.textContent = `${fname} (${itemsInFolder.length})`;
+      headingLeft.appendChild(folderIcon);
+      headingLeft.appendChild(folderTitle);
+      const chevron = document.createElement("span");
+      chevron.className = "ctm-folder-chevron";
+      chevron.textContent = "▼";
+      heading.appendChild(headingLeft);
+      heading.appendChild(chevron);
+      heading.addEventListener("click", () => {
+        if (state.collapsedPdfFolders[fname]) {
+          delete state.collapsedPdfFolders[fname];
+        } else {
+          state.collapsedPdfFolders[fname] = true;
+        }
+        renderFavoritePdfs(container);
+      });
       container.appendChild(heading);
+
+      if (isCollapsed) return;
+
+      const groupEl = document.createElement("div");
+      groupEl.className = "ctm-folder-group";
+      container.appendChild(groupEl);
 
       itemsInFolder.forEach((item) => {
         const isChecked = Boolean(state.selectedPdfIds[item.id]);
         const card = document.createElement("div");
-        card.className = "ctm-card ctm-level-normal";
+        card.className = `ctm-card ctm-level-normal${!state.pdfSelectMode ? " ctm-pdf-card-draggable" : ""}`;
+        card.setAttribute("data-ctm-fav-id", item.id);
+        if (!state.pdfSelectMode) {
+          attachLongPressDrag(card, groupEl);
+        }
 
         if (state.pdfSelectMode) {
           const cb = document.createElement("input");
@@ -1353,6 +1805,7 @@
         titleBtn.textContent = item.fileName || "document.pdf";
         titleBtn.addEventListener("click", (e) => {
           e.preventDefault();
+          if (card.getAttribute("data-ctm-just-dragged") === "1") return;
           if (state.pdfSelectMode) {
             if (state.selectedPdfIds[item.id]) {
               delete state.selectedPdfIds[item.id];
@@ -1470,7 +1923,7 @@
         }
 
         card.appendChild(body);
-        container.appendChild(card);
+        groupEl.appendChild(card);
       });
     });
   }
@@ -1488,30 +1941,99 @@
       container.appendChild(permBanner);
     }
 
-    // 0.5. テーマ設定（ライト / ダーク / 端末に合わせる）
+    // 0.5. テーマ設定（ライト / ダーク / 自動：ガラス時は3択スライド式）
+    const isGlassThemeUI = Boolean(state.notifySettings.liquidGlassEnabled);
     const themeCard = document.createElement("div");
     themeCard.className = "ctm-settings-card";
-    themeCard.innerHTML = `
+    if (isGlassThemeUI) {
+      const themeOrder = ["auto", "light", "dark"];
+      const currentIdx = Math.max(0, themeOrder.indexOf(state.notifySettings.themeMode || "auto"));
+      themeCard.innerHTML = `
+        <p class="ctm-settings-title">テーマ（ダークモード）</p>
+        <p class="ctm-settings-desc">TACT 本体とパネルの表示テーマを切り替えます（スライド操作対応）。</p>
+        <div class="ctm-theme-slider ctm-pos-${currentIdx}" id="ctm-theme-slider">
+          <div class="ctm-theme-slider-thumb"></div>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 0 ? "ctm-selected" : ""}" data-theme="auto">自動</button>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 1 ? "ctm-selected" : ""}" data-theme="light">ライト</button>
+          <button type="button" class="ctm-icon-slider-btn ${currentIdx === 2 ? "ctm-selected" : ""}" data-theme="dark">ダーク</button>
+        </div>
+      `;
+      container.appendChild(themeCard);
+      const tSlider = themeCard.querySelector("#ctm-theme-slider");
+      const tThumb = tSlider.querySelector(".ctm-theme-slider-thumb");
+
+      const applyThemeSliderVisual = (idx) => {
+        tSlider.classList.remove("ctm-pos-0", "ctm-pos-1", "ctm-pos-2");
+        tSlider.classList.add(`ctm-pos-${idx}`);
+        tSlider.querySelectorAll(".ctm-icon-slider-btn").forEach((b, i) => {
+          b.classList.toggle("ctm-selected", i === idx);
+        });
+      };
+
+      const commitThemeIdx = (idx) => {
+        const nextMode = themeOrder[idx] || "auto";
+        state.notifySettings.themeMode = nextMode;
+        saveNotifySettings();
+        applyThemeSliderVisual(idx);
+        applyTheme();
+      };
+
+      attachGlassSliderGesture(
+        tSlider,
+        tThumb,
+        () => Math.max(0, themeOrder.indexOf(state.notifySettings.themeMode || "auto")),
+        (idx) => applyThemeSliderVisual(idx),
+        (idx) => commitThemeIdx(idx),
+        3
+      );
+
+      tSlider.querySelectorAll(".ctm-icon-slider-btn").forEach((btn, idx) => {
+        btn.addEventListener("click", () => {
+          if (tSlider.getAttribute("data-ctm-just-slid") === "1") return;
+          commitThemeIdx(idx);
+        });
+      });
+    } else {
+      themeCard.innerHTML = `
+        <div class="ctm-settings-row">
+          <div>
+            <p class="ctm-settings-title">テーマ（ダークモード）</p>
+            <p class="ctm-settings-desc">TACT 本体とパネルの表示テーマを切り替えます。</p>
+          </div>
+          <select class="ctm-select" id="ctm-theme-select">
+            <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
+            <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
+            <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
+          </select>
+        </div>
+      `;
+      container.appendChild(themeCard);
+      themeCard.querySelector("#ctm-theme-select").addEventListener("change", (e) => {
+        state.notifySettings.themeMode = e.target.value;
+        saveNotifySettings();
+        applyTheme();
+        renderNotifySettings(container);
+      });
+    }
+
+    // 0.55. Liquid Glass 設定ボタン（ポップアップを開く）
+    const glassSettingCard = document.createElement("div");
+    glassSettingCard.className = "ctm-settings-card";
+    glassSettingCard.innerHTML = `
       <div class="ctm-settings-row">
         <div>
-          <p class="ctm-settings-title">テーマ（ダークモード）</p>
-          <p class="ctm-settings-desc">課題一覧・設定パネルの表示テーマを切り替えます。</p>
+          <p class="ctm-settings-title">✨ Liquid Glass UI</p>
+          <p class="ctm-settings-desc">現在: <strong>${state.notifySettings.liquidGlassEnabled ? "ON" : "OFF"}</strong>（すりガラス＆バネ動作の実験UI）</p>
         </div>
-        <select class="ctm-select" id="ctm-theme-select">
-          <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
-          <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
-          <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
-        </select>
+        <button type="button" class="ctm-primary-btn" id="ctm-open-glass-modal-btn">設定</button>
       </div>
     `;
-    container.appendChild(themeCard);
-    themeCard.querySelector("#ctm-theme-select").addEventListener("change", (e) => {
-      state.notifySettings.themeMode = e.target.value;
-      saveNotifySettings();
-      applyTheme();
+    container.appendChild(glassSettingCard);
+    glassSettingCard.querySelector("#ctm-open-glass-modal-btn").addEventListener("click", () => {
+      openGlassSettingsModal(container);
     });
 
-    // 0.6. アプリアイコン切替（Android アプリ内のみ）
+    // 0.6. アプリアイコン切替（Android アプリ内のみ：ガラス時はスライド式 UI）
     if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setAppIcon === "function") {
       let currentIcon = "light";
       try {
@@ -1519,34 +2041,92 @@
       } catch (_) {
         currentIcon = "light";
       }
+      const isGlassMode = Boolean(state.notifySettings.liquidGlassEnabled);
       const iconCard = document.createElement("div");
       iconCard.className = "ctm-settings-card";
-      iconCard.innerHTML = `
-        <p class="ctm-settings-title">アプリアイコン</p>
-        <p class="ctm-settings-desc">ホーム画面のアイコンを白・黒から選べます（反映に数秒かかることがあります）。</p>
-        <div class="ctm-icon-option-row">
-          <button type="button" class="ctm-icon-option ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
-            <span class="ctm-icon-preview ctm-icon-preview-light">T</span>
-            <span>白（デフォルト）</span>
-          </button>
-          <button type="button" class="ctm-icon-option ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
-            <span class="ctm-icon-preview ctm-icon-preview-dark">T</span>
-            <span>黒</span>
-          </button>
-        </div>
-      `;
-      container.appendChild(iconCard);
-      iconCard.querySelectorAll(".ctm-icon-option").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const mode = btn.getAttribute("data-icon");
+
+      if (isGlassMode) {
+        iconCard.innerHTML = `
+          <p class="ctm-settings-title">アプリアイコン</p>
+          <p class="ctm-settings-desc">スライドして白・黒を切り替えられます（ホーム画面への反映に数秒かかることがあります）。</p>
+          <div class="ctm-icon-slider ${currentIcon === "dark" ? "ctm-slider-dark" : ""}" id="ctm-icon-slider">
+            <div class="ctm-icon-slider-thumb"></div>
+            <button type="button" class="ctm-icon-slider-btn ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
+              <span class="ctm-icon-dot ctm-icon-preview-light">T</span>
+              <span>白（デフォルト）</span>
+            </button>
+            <button type="button" class="ctm-icon-slider-btn ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
+              <span class="ctm-icon-dot ctm-icon-preview-dark">T</span>
+              <span>黒</span>
+            </button>
+          </div>
+        `;
+        container.appendChild(iconCard);
+        const slider = iconCard.querySelector("#ctm-icon-slider");
+        const thumb = slider.querySelector(".ctm-icon-slider-thumb");
+        let activeIconMode = currentIcon;
+
+        const applyIconVisual = (mode) => {
+          slider.classList.toggle("ctm-slider-dark", mode === "dark");
+          iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((b) => {
+            b.classList.toggle("ctm-selected", b.getAttribute("data-icon") === mode);
+          });
+        };
+
+        const commitIconMode = (mode) => {
+          activeIconMode = mode;
+          applyIconVisual(mode);
           try {
             window.AndroidTactBridge.setAppIcon(mode);
           } catch (_) {
-            // 無視
           }
-          renderNotifySettings(container);
+        };
+
+        attachGlassSliderGesture(
+          slider,
+          thumb,
+          () => (activeIconMode === "dark" ? 1 : 0),
+          (idx) => applyIconVisual(idx === 1 ? "dark" : "light"),
+          (idx) => {
+            const nextMode = idx === 1 ? "dark" : "light";
+            if (nextMode !== activeIconMode) commitIconMode(nextMode);
+            else applyIconVisual(activeIconMode);
+          }
+        );
+
+        iconCard.querySelectorAll(".ctm-icon-slider-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (slider.getAttribute("data-ctm-just-slid") === "1") return;
+            commitIconMode(btn.getAttribute("data-icon"));
+          });
         });
-      });
+      } else {
+        iconCard.innerHTML = `
+          <p class="ctm-settings-title">アプリアイコン</p>
+          <p class="ctm-settings-desc">ホーム画面のアイコンを白・黒から選べます（反映に数秒かかることがあります）。</p>
+          <div class="ctm-icon-option-row">
+            <button type="button" class="ctm-icon-option ${currentIcon === "light" ? "ctm-selected" : ""}" data-icon="light">
+              <span class="ctm-icon-preview ctm-icon-preview-light">T</span>
+              <span>白（デフォルト）</span>
+            </button>
+            <button type="button" class="ctm-icon-option ${currentIcon === "dark" ? "ctm-selected" : ""}" data-icon="dark">
+              <span class="ctm-icon-preview ctm-icon-preview-dark">T</span>
+              <span>黒</span>
+            </button>
+          </div>
+        `;
+        container.appendChild(iconCard);
+        iconCard.querySelectorAll(".ctm-icon-option").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mode = btn.getAttribute("data-icon");
+            try {
+              window.AndroidTactBridge.setAppIcon(mode);
+            } catch (_) {
+            }
+            renderNotifySettings(container);
+          });
+        });
+      }
     }
 
     // Android アプリ以外の環境（Userscript等）では通知設定セクションは省略
@@ -1953,11 +2533,40 @@
   // =========================================================
   function observeCourseDrawer() {
     let timer = null;
-    const observer = new MutationObserver(() => {
+    const isInternalCtmNode = (node) => {
+      if (!node || node.nodeType !== 1) return false;
+      return Boolean(
+        node.id === "ctm-fab" ||
+        node.id === "ctm-backdrop" ||
+        node.id === "ctm-sheet" ||
+        node.id === "ctm-news-backdrop" ||
+        node.id === "ctm-glass-backdrop" ||
+        node.classList?.contains("ctm-course-badge") ||
+        node.classList?.contains("ctm-star-btn") ||
+        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop")
+      );
+    };
+    const observer = new MutationObserver((mutations) => {
+      // ボトムシート・モーダル内部の操作や自前バッジ追加だけの変化は無視して負荷を防ぐ
+      const hasExternalChange = mutations.some((m) => {
+        if (isInternalCtmNode(m.target)) return false;
+        if (m.addedNodes && m.addedNodes.length > 0) {
+          return Array.from(m.addedNodes).some((n) => !isInternalCtmNode(n));
+        }
+        return true;
+      });
+      if (!hasExternalChange) return;
+
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         highlightCourseLists();
         injectResourceStarButtons();
+        const mode = state.notifySettings.themeMode || "auto";
+        const prefersDark =
+          window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const isDarkNow = mode === "dark" || (mode === "auto" && prefersDark);
+        syncIframeDarkTheme(isDarkNow);
+        syncAutoDarkWhiteElements(isDarkNow);
       }, 150);
     });
     observer.observe(document.body, {
@@ -2011,6 +2620,113 @@
       // 無視
     }
   };
+
+  // =========================================================
+  // Liquid Glass 設定ポップアップ（説明＋お試しボタン＋緑/赤ガラススライド ON/OFF）
+  // =========================================================
+  function openGlassSettingsModal(settingsContainer) {
+    let backdrop = document.getElementById("ctm-glass-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "ctm-glass-backdrop";
+      backdrop.innerHTML = `
+        <div id="ctm-glass-modal" role="dialog" aria-label="Liquid Glass 設定">
+          <div class="ctm-glass-modal-head">
+            <h3 class="ctm-glass-modal-title">✨ Liquid Glass 設定</h3>
+            <button type="button" class="ctm-icon-btn" id="ctm-glass-close-btn">閉じる</button>
+          </div>
+          <div class="ctm-glass-modal-body">
+            <p class="ctm-glass-desc">
+              背後の画面が透けるすりガラスの質感、光沢のあるガラスリム、バネのように滑らかに移動するタブレンズを楽しめる UI モードです。ライト／ダークテーマと自由に組み合わせられます。
+            </p>
+            <div class="ctm-glass-try-wrap">
+              <button type="button" class="ctm-glass-try-btn" id="ctm-glass-try-btn">✨ タップしてお試し</button>
+              <span class="ctm-glass-try-msg" id="ctm-glass-try-msg">押すとガラスボタンの弾む感触を試せます</span>
+            </div>
+            <div>
+              <p class="ctm-settings-title" style="margin-bottom:8px;">Liquid Glass UI の切り替え</p>
+              <div class="ctm-glass-toggle-slider" id="ctm-glass-toggle-slider">
+                <div class="ctm-glass-toggle-thumb"></div>
+                <button type="button" class="ctm-glass-toggle-btn" data-val="on">ON</button>
+                <button type="button" class="ctm-glass-toggle-btn" data-val="off">OFF</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeGlassSettingsModal();
+      });
+      backdrop.querySelector("#ctm-glass-close-btn").addEventListener("click", closeGlassSettingsModal);
+
+      let tryCount = 0;
+      const tryMessages = [
+        "✨ ぷっくり弾むガラスの感触です！",
+        "💎 光沢リムとすりガラスが反映されます",
+        "🫧 タブ切替もガラスレンズで滑らかに動きます",
+      ];
+      backdrop.querySelector("#ctm-glass-try-btn").addEventListener("click", () => {
+        const msgEl = backdrop.querySelector("#ctm-glass-try-msg");
+        if (msgEl) msgEl.textContent = tryMessages[tryCount % tryMessages.length];
+        tryCount++;
+      });
+    }
+
+    const slider = backdrop.querySelector("#ctm-glass-toggle-slider");
+    const thumb = slider.querySelector(".ctm-glass-toggle-thumb");
+    const syncSliderVisual = (overrideOn) => {
+      const isOn = typeof overrideOn === "boolean" ? overrideOn : Boolean(state.notifySettings.liquidGlassEnabled);
+      slider.classList.toggle("ctm-state-on", isOn);
+      slider.classList.toggle("ctm-state-off", !isOn);
+      slider.querySelectorAll(".ctm-glass-toggle-btn").forEach((b) => {
+        const val = b.getAttribute("data-val");
+        b.classList.toggle("ctm-selected", (isOn && val === "on") || (!isOn && val === "off"));
+      });
+    };
+    syncSliderVisual();
+
+    const commitGlassState = (nextOn) => {
+      state.notifySettings.liquidGlassEnabled = nextOn;
+      saveNotifySettings();
+      applyTheme();
+      syncSliderVisual();
+      requestAnimationFrame(updateTabLens);
+      const listEl = document.getElementById("ctm-list") || settingsContainer;
+      if (listEl && state.activeTab === "settings") {
+        renderNotifySettings(listEl);
+      }
+    };
+
+    if (!slider.getAttribute("data-ctm-gesture-bound")) {
+      slider.setAttribute("data-ctm-gesture-bound", "1");
+      attachGlassSliderGesture(
+        slider,
+        thumb,
+        () => (state.notifySettings.liquidGlassEnabled ? 0 : 1),
+        (idx) => syncSliderVisual(idx === 0),
+        (idx) => commitGlassState(idx === 0)
+      );
+    }
+
+    slider.querySelectorAll(".ctm-glass-toggle-btn").forEach((btn) => {
+      btn.onclick = () => {
+        if (slider.getAttribute("data-ctm-just-slid") === "1") return;
+        commitGlassState(btn.getAttribute("data-val") === "on");
+      };
+    });
+
+    backdrop.classList.add("ctm-open");
+    applyTheme();
+    syncNativeOverlayState();
+  }
+
+  function closeGlassSettingsModal() {
+    const backdrop = document.getElementById("ctm-glass-backdrop");
+    if (backdrop) backdrop.classList.remove("ctm-open");
+    syncNativeOverlayState();
+  }
 
   // =========================================================
   // アップデートお知らせモーダル（最新表示＋左サイドバーで過去10件切替）
@@ -2078,12 +2794,14 @@
     applyTheme();
     const backdrop = document.getElementById("ctm-news-backdrop");
     if (backdrop) backdrop.classList.add("ctm-open");
+    syncNativeOverlayState();
     markLatestNewsSeen();
   }
 
   function closeNewsModal() {
     const backdrop = document.getElementById("ctm-news-backdrop");
     if (backdrop) backdrop.classList.remove("ctm-open");
+    syncNativeOverlayState();
     markLatestNewsSeen();
   }
 
@@ -2121,20 +2839,27 @@
     loadAllData(false);
     maybeShowNewsAfterUpdate();
 
-    // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック
+    // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック（実験版 -exp は除く）
     if (
       !state.updateCheckedOnce &&
       window.AndroidTactBridge &&
       typeof window.AndroidTactBridge.checkForUpdate === "function"
     ) {
-      state.updateCheckedOnce = true;
-      setTimeout(() => {
-        try {
-          window.AndroidTactBridge.checkForUpdate(true);
-        } catch (_) {
-          // 無視
-        }
-      }, 2500);
+      let ver = "";
+      try {
+        ver = window.AndroidTactBridge.getAppVersion() || "";
+      } catch (_) {
+      }
+      if (!ver.includes("exp")) {
+        state.updateCheckedOnce = true;
+        setTimeout(() => {
+          try {
+            window.AndroidTactBridge.checkForUpdate(true);
+          } catch (_) {
+            // 無視
+          }
+        }, 2500);
+      }
     }
   }
 

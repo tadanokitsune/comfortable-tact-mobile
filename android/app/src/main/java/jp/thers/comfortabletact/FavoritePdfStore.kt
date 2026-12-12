@@ -136,6 +136,38 @@ object FavoritePdfStore {
         return true
     }
 
+    /**
+     * 指定された ID の並び順に従ってリストを並べ替えて永続保存します。
+     */
+    fun reorderByIds(context: Context, orderedIdsJson: String): Boolean {
+        val list = loadRawList(context)
+        if (list.isEmpty()) return false
+        return try {
+            val arr = JSONArray(orderedIdsJson)
+            val idMap = list.associateBy { it.id }
+            val reordered = mutableListOf<FavoritePdf>()
+            val seen = mutableSetOf<String>()
+
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i, "")
+                val item = idMap[id]
+                if (item != null && seen.add(id)) {
+                    reordered.add(item)
+                }
+            }
+            // 渡されなかった別フォルダ等の要素も元の順序で末尾に維持
+            for (item in list) {
+                if (seen.add(item.id)) {
+                    reordered.add(item)
+                }
+            }
+            saveList(context, reordered)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun removeById(context: Context, id: String): Boolean {
         val list = loadRawList(context)
         val target = list.firstOrNull { it.id == id } ?: return false
