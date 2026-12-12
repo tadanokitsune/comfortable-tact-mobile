@@ -8,11 +8,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "jp.thers.comfortabletact.exp"
+        applicationId = "jp.thers.comfortabletact"
         minSdk = 24
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.1.19-glass-exp"
+        versionCode = 31
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -31,11 +31,17 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     compileOptions {

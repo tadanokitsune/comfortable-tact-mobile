@@ -71,19 +71,19 @@ jobs:
             echo "ANDROID_DEBUG_KEYSTORE_BASE64 が未設定のため一時デバッグ鍵でビルドします。"
           fi
 
-      - name: Android Debug APK をビルド
+      - name: Android Release APK をビルド
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || env.DETECTED_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleRelease --no-daemon
 
       - name: APK をテスト用成果物としてアップロード
         uses: actions/upload-artifact@v4
         with:
           name: comfortable-tact-mobile-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: iOS 用 Userscript も成果物としてアップロード
         uses: actions/upload-artifact@v4
@@ -98,7 +98,7 @@ jobs:
         run: |
           VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts)
           TAG="v${VER}"
-          cp android/app/build/outputs/apk/debug/app-debug.apk comfortable-tact-mobile.apk
+          cp android/app/build/outputs/apk/release/app-release.apk comfortable-tact-mobile.apk
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" comfortable-tact-mobile.apk dist/comfortable-tact.user.js --clobber
           else

@@ -1,9 +1,11 @@
 // ==UserScript==
 // @name         Comfortable TACT Mobile
 // @namespace    https://tact.ac.thers.ac.jp/
-// @version      1.1.0
+// @version      1.2.0
 // @description  東海国立大学機構 TACT のモバイル表示向けに、科目一覧の締切色付けと課題・小テスト一覧を追加します。
 // @match        https://tact.ac.thers.ac.jp/*
+// @updateURL    https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
+// @downloadURL  https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
 // @run-at       document-end
 // @grant        none
 // ==/UserScript==
@@ -38,6 +40,19 @@
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.2.0",
+      date: "2026/12/13",
+      title: "Liquid Glass UI・TACT 本体ダークモード・添付安定化を搭載しました",
+      items: [
+        "すりガラス＆バネ動作のタブレンズを楽しめる「Liquid Glass UI」を新搭載しました（設定タブの「✨ Liquid Glass UI」から説明・お試し・ON/OFF のスライド切替ができます）。",
+        "ダークモードを TACT ページ本体やホーム画面の枠内（iframe）まで全面対応し、画面遷移時の白フラッシュも抑えました（ガラス時は自動／ライト／ダークの 3 択スライド式）。",
+        "課題一覧メニュー上部のバーを上下にドラッグして高さ調整・下スワイプで閉じられるようになり、メニュー操作中の誤リロードも防止しました。",
+        "オフライン保存資料でフォルダ見出しタップによる開閉と、長押しドラッグでの自由な並べ替えに対応しました。",
+        "課題提出のファイル添付時に外部ファイルアプリから戻るとリロードされて添付できなくなる不具合を修正しました。",
+        "Android 版をリリースビルド化し、iOS 版（Userscript）にも自動更新用 URL を追加しました。",
+      ],
+    },
     {
       version: "1.1.0",
       date: "2026/12/10",

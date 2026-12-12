@@ -21,9 +21,11 @@ ANDROID_ASSET = ROOT / "android" / "app" / "src" / "main" / "assets" / "comforta
 USERSCRIPT_HEADER = """// ==UserScript==
 // @name         Comfortable TACT Mobile
 // @namespace    https://tact.ac.thers.ac.jp/
-// @version      1.1.0
+// @version      1.2.0
 // @description  東海国立大学機構 TACT のモバイル表示向けに、科目一覧の締切色付けと課題・小テスト一覧を追加します。
 // @match        https://tact.ac.thers.ac.jp/*
+// @updateURL    https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
+// @downloadURL  https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
 // @run-at       document-end
 // @grant        none
 // ==/UserScript==
