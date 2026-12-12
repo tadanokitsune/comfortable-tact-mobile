@@ -288,8 +288,11 @@
               "input,textarea,select,button,.button,.btn{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}";
             (doc.head || doc.documentElement).appendChild(styleEl);
           }
-        } else if (styleEl) {
-          styleEl.remove();
+        } else {
+          if (styleEl) styleEl.remove();
+          const iframeEarly = doc.getElementById("ctm-early-dark");
+          if (iframeEarly) iframeEarly.remove();
+          doc.documentElement.classList.remove("ctm-page-dark");
         }
       } catch (_) {
         // クロスオリジン iframe はスキップ

@@ -40,6 +40,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import java.io.File
 import java.io.FileOutputStream
 
@@ -78,6 +81,7 @@ class MainActivity : AppCompatActivity() {
 
     private var injectedScriptCache: String? = null
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private var documentStartDarkScript: ScriptHandler? = null
     private var lastScheduledCount: Int = 0
     private var isWebOverlayOpen: Boolean = false
     private val siteNameMap = mutableMapOf<String, String>()
@@ -548,8 +552,8 @@ class MainActivity : AppCompatActivity() {
         return FavoritePdfStore.DEFAULT_FOLDER
     }
 
-    private fun injectEarlyDarkShield(view: WebView?) {
-        val earlyCss = (
+    private fun buildEarlyDarkCss(): String {
+        return (
             "html,body,#pageBody,#content,.Mrphs-portalWrapper,.Mrphs-mainContent,.Mrphs-pagebody," +
                 ".Mrphs-container,.Mrphs-toolBody,.portletBody,#toolMenuWrap,#toolMenu{" +
                 "background-color:#12151c!important;background-image:none!important;color:#e5e7eb!important;color-scheme:dark;}" +
@@ -563,7 +567,56 @@ class MainActivity : AppCompatActivity() {
                 "background-color:transparent!important;background-image:none!important;border-color:transparent!important;}" +
                 "body a{color:#93c5fd!important;}"
             )
-        val escapedCss = org.json.JSONObject.quote(earlyCss)
+    }
+
+    private fun buildDocumentStartDarkJs(): String {
+        val escapedCss = org.json.JSONObject.quote(buildEarlyDarkCss())
+        return """
+            (function(){
+              var css = $escapedCss;
+              function apply(){
+                var d = document.documentElement;
+                if (!d) return false;
+                d.classList.add('ctm-page-dark');
+                if (!document.getElementById('ctm-early-dark')) {
+                  var s = document.createElement('style');
+                  s.id = 'ctm-early-dark';
+                  s.textContent = css;
+                  (document.head || d).appendChild(s);
+                }
+                return true;
+              }
+              if (!apply()) {
+                var mo = new MutationObserver(function(){
+                  if (apply()) mo.disconnect();
+                });
+                mo.observe(document, { childList: true, subtree: true });
+              }
+            })();
+        """.trimIndent()
+    }
+
+    private fun syncDocumentStartDarkScript(isDark: Boolean) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        try {
+            if (isDark) {
+                if (documentStartDarkScript == null) {
+                    documentStartDarkScript = WebViewCompat.addDocumentStartJavaScript(
+                        webView,
+                        buildDocumentStartDarkJs(),
+                        setOf("https://$TACT_HOST")
+                    )
+                }
+            } else {
+                documentStartDarkScript?.remove()
+                documentStartDarkScript = null
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun injectEarlyDarkShield(view: WebView?) {
+        val escapedCss = org.json.JSONObject.quote(buildEarlyDarkCss())
         val js = """
             (function(){
               var d = document.documentElement;
@@ -634,6 +687,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        documentStartDarkScript?.remove()
+        documentStartDarkScript = null
         fileUploadCallback?.onReceiveValue(null)
         fileUploadCallback = null
         pdfSaveExecutor.shutdownNow()
@@ -903,9 +958,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyWebViewBackgroundForTheme() {
-        val bg = if (isDarkThemeActive()) Color.parseColor("#12151C") else Color.WHITE
+        val isDark = isDarkThemeActive()
+        val bg = if (isDark) Color.parseColor("#12151C") else Color.WHITE
+        window.decorView.setBackgroundColor(bg)
         webView.setBackgroundColor(bg)
         swipeRefresh.setBackgroundColor(bg)
+        syncDocumentStartDarkScript(isDark)
     }
 
     private fun isUsingCellularNetwork(): Boolean {
