@@ -2,6 +2,7 @@ package jp.thers.comfortabletact
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.DownloadManager
 import android.content.ComponentName
 import android.content.Context
@@ -14,10 +15,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -35,7 +38,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Comfortable TACT Mobile メインアクティビティ
@@ -81,9 +87,37 @@ class MainActivity : AppCompatActivity() {
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
-        fileUploadCallback?.onReceiveValue(uris)
+        val callback = fileUploadCallback
         fileUploadCallback = null
+
+        val rawUris = extractSelectedUris(result.resultCode, result.data)
+        if (callback == null) {
+            // 外部ファイルアプリ起動中に Activity が再生成された場合
+            if (rawUris.isNotEmpty()) {
+                Toast.makeText(
+                    this,
+                    "画面が再読み込みされたため添付が中断されました。もう一度ファイルを選択してください",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            return@registerForActivityResult
+        }
+
+        if (rawUris.isEmpty()) {
+            callback.onReceiveValue(null)
+            return@registerForActivityResult
+        }
+
+        // Google Drive や外部ファイルアプリの content:// URI は権限切れや読み込み失敗で
+        // 添付できずリロードされることがあるため、アプリ内キャッシュへ一時コピーして安全に渡す
+        pdfSaveExecutor.execute {
+            val stagedUris = stageUploadFilesToCache(rawUris)
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    callback.onReceiveValue(stagedUris.toTypedArray())
+                }
+            }
+        }
     }
 
     // Android 13+ 通知権限リクエストランチャー
@@ -116,6 +150,10 @@ class MainActivity : AppCompatActivity() {
         setupBackNavigation()
 
         val targetUrl = intent?.getStringExtra(EXTRA_TARGET_URL)
+        if (!targetUrl.isNullOrBlank()) {
+            // 一度消費した通知・ウィジェット遷移先 URL を消しておき、再生成時の意図しないリロードを防止
+            intent?.removeExtra(EXTRA_TARGET_URL)
+        }
         if (savedInstanceState != null && targetUrl.isNullOrBlank()) {
             webView.restoreState(savedInstanceState)
         } else {
@@ -202,6 +240,11 @@ class MainActivity : AppCompatActivity() {
         // JS からネイティブ通知スケジューラを呼び出すブリッジを登録
         webView.addJavascriptInterface(AndroidTactBridge(), "AndroidTactBridge")
         applyWebViewBackgroundForTheme()
+
+        // 外部ファイルアプリ起動中に裏側の WebView レンダラーが優先度低下で強制終了・リロードされるのを防止
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        }
 
         // SSO 認証セッションを維持するため Cookie を有効化
         val cookieManager = CookieManager.getInstance()
@@ -294,12 +337,26 @@ class MainActivity : AppCompatActivity() {
                 fileUploadCallback?.onReceiveValue(null)
                 fileUploadCallback = filePathCallback
                 return try {
-                    val intent = fileChooserParams?.createIntent() ?: return false
+                    val intent = buildFileChooserIntent(fileChooserParams)
                     fileChooserLauncher.launch(intent)
                     true
                 } catch (_: Exception) {
-                    fileUploadCallback = null
-                    false
+                    try {
+                        val fallback = fileChooserParams?.createIntent()
+                        if (fallback != null) {
+                            fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            fileChooserLauncher.launch(fallback)
+                            true
+                        } else {
+                            fileUploadCallback?.onReceiveValue(null)
+                            fileUploadCallback = null
+                            false
+                        }
+                    } catch (_: Exception) {
+                        fileUploadCallback?.onReceiveValue(null)
+                        fileUploadCallback = null
+                        false
+                    }
                 }
             }
         }
@@ -834,5 +891,142 @@ class MainActivity : AppCompatActivity() {
             "window.__CTM_ON_PDF_SAVE_RESULT__ && window.__CTM_ON_PDF_SAVE_RESULT__($qUrl, $success, $qMsg);",
             null
         )
+    }
+
+    /**
+     * ファイル選択画面起動用の Intent を安全に組み立てる
+     */
+    private fun buildFileChooserIntent(params: WebChromeClient.FileChooserParams?): Intent {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+        }
+
+        val resolvedMimes = (params?.acceptTypes ?: emptyArray())
+            .flatMap { it.split(",") }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .mapNotNull { token ->
+                when {
+                    token == "*/*" -> "*/*"
+                    token.startsWith(".") -> {
+                        val ext = token.removePrefix(".").lowercase()
+                        MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                    }
+                    token.contains("/") -> token
+                    else -> null
+                }
+            }
+            .distinct()
+
+        when {
+            resolvedMimes.isEmpty() || resolvedMimes.contains("*/*") -> {
+                intent.type = "*/*"
+            }
+            resolvedMimes.size == 1 -> {
+                intent.type = resolvedMimes.first()
+            }
+            else -> {
+                intent.type = "*/*"
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, resolvedMimes.toTypedArray())
+            }
+        }
+        return intent
+    }
+
+    /**
+     * 単一選択・複数選択（clipData）の両方から選択された URI 一覧を取り出す
+     */
+    private fun extractSelectedUris(resultCode: Int, data: Intent?): List<Uri> {
+        if (resultCode != Activity.RESULT_OK || data == null) return emptyList()
+        val list = mutableListOf<Uri>()
+        val clip = data.clipData
+        if (clip != null && clip.itemCount > 0) {
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i)?.uri?.let { list.add(it) }
+            }
+        }
+        if (list.isEmpty()) {
+            data.data?.let { list.add(it) }
+        }
+        if (list.isEmpty()) {
+            WebChromeClient.FileChooserParams.parseResult(resultCode, data)?.let { parsed ->
+                list.addAll(parsed)
+            }
+        }
+        return list
+    }
+
+    /**
+     * 外部ファイルアプリの URI をアプリ内キャッシュへ一時コピーし、元のファイル名を維持した FileProvider URI を返す
+     */
+    private fun stageUploadFilesToCache(uris: List<Uri>): List<Uri> {
+        val baseDir = File(cacheDir, "upload_temp")
+        if (!baseDir.exists()) {
+            baseDir.mkdirs()
+        }
+        // 1時間以上前の一時ディレクトリを掃除
+        val expireBefore = System.currentTimeMillis() - 60L * 60L * 1000L
+        baseDir.listFiles()?.forEach { child ->
+            if (child.lastModified() < expireBefore) {
+                child.deleteRecursively()
+            }
+        }
+
+        val batchDir = File(baseDir, System.currentTimeMillis().toString())
+        batchDir.mkdirs()
+
+        val result = mutableListOf<Uri>()
+        uris.forEachIndexed { index, uri ->
+            try {
+                val originalName = queryDisplayName(uri)
+                    ?.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: "upload_${index + 1}"
+
+                val subDir = if (uris.size > 1) File(batchDir, index.toString()).apply { mkdirs() } else batchDir
+                val outFile = File(subDir, originalName)
+
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        input.copyTo(output, bufferSize = 16 * 1024)
+                    }
+                } ?: throw IllegalStateException("ストリームを開けませんでした")
+
+                if (outFile.exists() && outFile.length() > 0L) {
+                    val providerUri = FileProvider.getUriForFile(
+                        applicationContext,
+                        "${packageName}.fileprovider",
+                        outFile
+                    )
+                    result.add(providerUri)
+                } else {
+                    result.add(uri)
+                }
+            } catch (_: Exception) {
+                // コピーに失敗した場合は元の URI にフォールバック
+                result.add(uri)
+            }
+        }
+        return result
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) cursor.getString(idx) else null
+                } else {
+                    null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        } ?: uri.lastPathSegment?.substringAfterLast('/')
     }
 }
