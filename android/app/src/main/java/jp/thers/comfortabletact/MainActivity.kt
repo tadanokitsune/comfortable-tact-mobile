@@ -293,12 +293,9 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageCommitVisible(view: WebView?, url: String?) {
                 super.onPageCommitVisible(view, url)
-                // ダークモード時は最初の描画フレームで即座にダーク背景を当てて白フラッシュを防止
+                // ダークモード時は最初の描画フレームで即座に広範な先行ダーク CSS と iframe ダーク化を当てて白フラッシュを防止
                 if (isDarkThemeActive() && url != null && Uri.parse(url).host?.equals(TACT_HOST, ignoreCase = true) == true) {
-                    view?.evaluateJavascript(
-                        "(function(){var d=document.documentElement;d.classList.add('ctm-page-dark');if(!document.getElementById('ctm-early-dark')){var s=document.createElement('style');s.id='ctm-early-dark';s.textContent='html,body,#pageBody,.Mrphs-portalWrapper,.Mrphs-mainContent{background:#12151c!important;color:#e5e7eb!important;}';(document.head||d).appendChild(s);}})();",
-                        null
-                    )
+                    injectEarlyDarkShield(view)
                 }
             }
 
@@ -546,6 +543,51 @@ class MainActivity : AppCompatActivity() {
         }
 
         return FavoritePdfStore.DEFAULT_FOLDER
+    }
+
+    private fun injectEarlyDarkShield(view: WebView?) {
+        val earlyCss = (
+            "html,body,#pageBody,#content,.Mrphs-portalWrapper,.Mrphs-mainContent,.Mrphs-pagebody," +
+                ".Mrphs-container,.Mrphs-toolBody,.portletBody,#toolMenuWrap,#toolMenu{" +
+                "background-color:#12151c!important;background-image:none!important;color:#e5e7eb!important;color-scheme:dark;}" +
+                "body header:not(.Mrphs-topHeader),body nav,body main,body section,body article,body aside," +
+                "body div:not(.Mrphs-topHeader):not(.Mrphs-headerLogo):not(.Mrphs-headerLogo *)," +
+                "body ul,body li,body table,body thead,body tbody,body tr,body td,body th,body fieldset,body legend,body iframe{" +
+                "background-color:#181d27!important;background-image:none!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
+                "body button,body input,body select,body textarea,body .btn,body .button{" +
+                "background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}" +
+                "body a{color:#93c5fd!important;}"
+            )
+        val escapedCss = org.json.JSONObject.quote(earlyCss)
+        val js = """
+            (function(){
+              var d = document.documentElement;
+              d.classList.add('ctm-page-dark');
+              if (!document.getElementById('ctm-early-dark')) {
+                var s = document.createElement('style');
+                s.id = 'ctm-early-dark';
+                s.textContent = $escapedCss;
+                (document.head || d).appendChild(s);
+              }
+              function darkIframes(){
+                var frames = document.querySelectorAll('iframe');
+                for (var i = 0; i < frames.length; i++) {
+                  try {
+                    var fdoc = frames[i].contentDocument;
+                    if (fdoc && fdoc.documentElement && !fdoc.getElementById('ctm-iframe-dark-style')) {
+                      var fs = fdoc.createElement('style');
+                      fs.id = 'ctm-iframe-dark-style';
+                      fs.textContent = 'html,body,.portletBody,div,table,tr,td,th{background-color:#1a1f2b!important;color:#e5e7eb!important;border-color:#2d3748!important;}a{color:#93c5fd!important;}input,textarea,select,button{background-color:#263042!important;color:#f8fafc!important;border-color:#475569!important;}';
+                      (fdoc.head || fdoc.documentElement).appendChild(fs);
+                    }
+                  } catch(e) {}
+                }
+              }
+              darkIframes();
+              document.addEventListener('DOMContentLoaded', darkIframes, { once: true });
+            })();
+        """.trimIndent()
+        view?.evaluateJavascript(js, null)
     }
 
     private fun injectComfortableTactScript() {

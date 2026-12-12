@@ -303,12 +303,20 @@
     const isGlass = Boolean(state.notifySettings.liquidGlassEnabled);
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
 
+    // 先行ダークシールド(#ctm-early-dark)が有効なまま getComputedStyle を測ると
+    // 本来白い要素を検出できなくなるため、同一同期フレーム内で一時無効化してスキャンし、
+    // 1フレームも白く見せずに正式なダークスタイルへ引き継ぐ
+    const earlyDarkStyle = document.getElementById("ctm-early-dark");
+    if (earlyDarkStyle) {
+      earlyDarkStyle.disabled = true;
+    }
+
     // TACT ページ本体＆同一オリジン iframe（お知らせ・本日のメッセージ等）もダークモードに連動
     document.documentElement.classList.toggle("ctm-page-dark", isDark);
     syncIframeDarkTheme(isDark);
     syncAutoDarkWhiteElements(isDark);
-    const earlyDarkStyle = document.getElementById("ctm-early-dark");
-    if (!isDark && earlyDarkStyle) {
+
+    if (earlyDarkStyle) {
       earlyDarkStyle.remove();
     }
     if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setDarkThemeActive === "function") {
