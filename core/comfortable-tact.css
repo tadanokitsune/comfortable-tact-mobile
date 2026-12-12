@@ -1702,8 +1702,19 @@ html.ctm-page-dark .otherSitesMenuTab.active,
 html.ctm-page-dark .tab-box,
 html.ctm-page-dark .panel,
 html.ctm-page-dark .panel-heading,
+html.ctm-page-dark .panel-title,
 html.ctm-page-dark .panel-body,
 html.ctm-page-dark .card,
+html.ctm-page-dark .card-header,
+html.ctm-page-dark .well,
+html.ctm-page-dark .breadcrumb,
+html.ctm-page-dark ol.breadcrumb,
+html.ctm-page-dark .breadCrumb,
+html.ctm-page-dark .breadCrumb li,
+html.ctm-page-dark .breadcrumb > li,
+html.ctm-page-dark .calendarLegend,
+html.ctm-page-dark #calendarLegend,
+html.ctm-page-dark .legend,
 html.ctm-page-dark .table,
 html.ctm-page-dark table,
 html.ctm-page-dark tr,
@@ -1864,11 +1875,28 @@ html.ctm-page-dark .Mrphs-topHeader .Mrphs-userNav button:not([class*="count"]):
 html.ctm-page-dark .Mrphs-topHeader .btn:not([class*="count"]):not([class*="badge"]),
 html.ctm-page-dark .Mrphs-topHeader .button:not([class*="count"]):not([class*="badge"]),
 html.ctm-page-dark #headerMax [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
-html.ctm-page-dark #headerMax [class*="bullhorn"]:not([class*="count"]):not([class*="badge"]) {
+html.ctm-page-dark #headerMax [class*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark #mastLogin [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark #mastLogin [class*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-loginNav [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-loginNav [class*="bullhorn"]:not([class*="count"]):not([class*="badge"]) {
   background-color: transparent !important;
   background-image: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
+}
+
+/* ダークモード時のリソース一覧 ☆/★ ボタン */
+html.ctm-page-dark .ctm-star-btn {
+  background-color: #1f2937 !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+
+html.ctm-page-dark .ctm-star-btn.ctm-star-saved {
+  background-color: rgba(245, 158, 11, 0.22) !important;
+  border-color: #f59e0b !important;
+  color: #fbbf24 !important;
 }
 
 html.ctm-page-dark .Mrphs-topHeader [id*="bullhorn"] i,

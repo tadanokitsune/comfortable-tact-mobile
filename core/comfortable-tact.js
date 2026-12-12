@@ -242,7 +242,7 @@
       return;
     }
     const candidates = document.querySelectorAll(
-      "header, nav, section, article, aside, main, div, ul, li, a, button, span, table, thead, tbody, tr, td, th, fieldset, legend"
+      "header, nav, section, article, aside, main, div, ul, ol, li, dl, dt, dd, p, h1, h2, h3, h4, h5, h6, a, button, span, label, form, table, caption, thead, tbody, tr, td, th, fieldset, legend"
     );
     candidates.forEach((el) => {
       if (

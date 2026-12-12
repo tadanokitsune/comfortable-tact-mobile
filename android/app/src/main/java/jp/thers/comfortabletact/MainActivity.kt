@@ -555,7 +555,7 @@ class MainActivity : AppCompatActivity() {
                 "background-color:#12151c!important;background-image:none!important;color:#e5e7eb!important;color-scheme:dark;}" +
                 "body header:not(.Mrphs-topHeader),body nav,body main,body section,body article,body aside," +
                 "body div:not(.Mrphs-topHeader):not(.Mrphs-headerLogo):not(.Mrphs-headerLogo *)," +
-                "body ul,body li,body table,body thead,body tbody,body tr,body td,body th,body fieldset,body legend,body iframe{" +
+                "body ul,body ol,body li,body dl,body dt,body dd,body table,body caption,body thead,body tbody,body tr,body td,body th,body fieldset,body legend,body iframe,body .breadcrumb,body .panel-heading,body .panel-title,body .well{" +
                 "background-color:#181d27!important;background-image:none!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
                 "body button,body input,body select,body textarea,body .btn,body .button{" +
                 "background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}" +
