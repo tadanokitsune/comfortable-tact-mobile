@@ -556,6 +556,8 @@ class MainActivity : AppCompatActivity() {
                 "background-color:#181d27!important;background-image:none!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
                 "body button,body input,body select,body textarea,body .btn,body .button{" +
                 "background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}" +
+                "body .Mrphs-topHeader button,body .Mrphs-topHeader .btn,body .Mrphs-topHeader a,body .Mrphs-topHeader div{" +
+                "background-color:transparent!important;background-image:none!important;border-color:transparent!important;}" +
                 "body a{color:#93c5fd!important;}"
             )
         val escapedCss = org.json.JSONObject.quote(earlyCss)

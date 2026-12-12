@@ -1856,6 +1856,40 @@ html.ctm-page-dark [data-ctm-auto-dark="1"] {
   border-color: #334155 !important;
 }
 
+/* 上部青いヘッダー（.Mrphs-topHeader）内のベルマーク等に余分な四角背景が付かないように保護し、ベルアイコン内部だけを塗る */
+html.ctm-page-dark .Mrphs-topHeader [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-topHeader [class*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-topHeader .Mrphs-userNav a:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-topHeader .Mrphs-userNav button:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-topHeader .btn:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-topHeader .button:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark #headerMax [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark #headerMax [class*="bullhorn"]:not([class*="count"]):not([class*="badge"]) {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html.ctm-page-dark .Mrphs-topHeader [id*="bullhorn"] i,
+html.ctm-page-dark .Mrphs-topHeader [class*="bullhorn"] i,
+html.ctm-page-dark .Mrphs-topHeader .fa-bell,
+html.ctm-page-dark .Mrphs-topHeader .fa-bell-o,
+html.ctm-page-dark #headerMax .fa-bell,
+html.ctm-page-dark #headerMax .fa-bell-o {
+  background: transparent !important;
+  color: #cbd5e1 !important;
+}
+
+html.ctm-page-dark .Mrphs-topHeader [id*="bullhorn"] svg,
+html.ctm-page-dark .Mrphs-topHeader [class*="bullhorn"] svg,
+html.ctm-page-dark #headerMax [id*="bullhorn"] svg,
+html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
+  background: transparent !important;
+  fill: #cbd5e1 !important;
+  color: #cbd5e1 !important;
+}
+
 /* =========================================================
    ダークモード時のボトムシート・モーダル内文字視認性の徹底強化
    ========================================================= */

@@ -255,7 +255,7 @@
         el.classList.contains("ctm-course-highlighted") ||
         el.classList.contains("ctm-course-badge") ||
         el.classList.contains("ctm-star-btn") ||
-        el.closest(".Mrphs-headerLogo")
+        el.closest(".Mrphs-headerLogo, .Mrphs-topHeader, #headerMax")
       ) {
         return;
       }
