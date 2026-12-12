@@ -1723,13 +1723,19 @@
       const heading = document.createElement("button");
       heading.type = "button";
       heading.className = `ctm-folder-heading${isCollapsed ? " ctm-collapsed" : ""}`;
-      heading.innerHTML = `
-        <span class="ctm-folder-heading-left">
-          <span>📁</span>
-          <span>${fname} (${itemsInFolder.length})</span>
-        </span>
-        <span class="ctm-folder-chevron">▼</span>
-      `;
+      const headingLeft = document.createElement("span");
+      headingLeft.className = "ctm-folder-heading-left";
+      const folderIcon = document.createElement("span");
+      folderIcon.textContent = "📁";
+      const folderTitle = document.createElement("span");
+      folderTitle.textContent = `${fname} (${itemsInFolder.length})`;
+      headingLeft.appendChild(folderIcon);
+      headingLeft.appendChild(folderTitle);
+      const chevron = document.createElement("span");
+      chevron.className = "ctm-folder-chevron";
+      chevron.textContent = "▼";
+      heading.appendChild(headingLeft);
+      heading.appendChild(chevron);
       heading.addEventListener("click", () => {
         if (state.collapsedPdfFolders[fname]) {
           delete state.collapsedPdfFolders[fname];
@@ -2523,7 +2529,30 @@
   // =========================================================
   function observeCourseDrawer() {
     let timer = null;
-    const observer = new MutationObserver(() => {
+    const isInternalCtmNode = (node) => {
+      if (!node || node.nodeType !== 1) return false;
+      return Boolean(
+        node.id === "ctm-fab" ||
+        node.id === "ctm-backdrop" ||
+        node.id === "ctm-sheet" ||
+        node.id === "ctm-news-backdrop" ||
+        node.id === "ctm-glass-backdrop" ||
+        node.classList?.contains("ctm-course-badge") ||
+        node.classList?.contains("ctm-star-btn") ||
+        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop")
+      );
+    };
+    const observer = new MutationObserver((mutations) => {
+      // ボトムシート・モーダル内部の操作や自前バッジ追加だけの変化は無視して負荷を防ぐ
+      const hasExternalChange = mutations.some((m) => {
+        if (isInternalCtmNode(m.target)) return false;
+        if (m.addedNodes && m.addedNodes.length > 0) {
+          return Array.from(m.addedNodes).some((n) => !isInternalCtmNode(n));
+        }
+        return true;
+      });
+      if (!hasExternalChange) return;
+
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         highlightCourseLists();
@@ -2659,8 +2688,10 @@
       saveNotifySettings();
       applyTheme();
       syncSliderVisual();
-      if (settingsContainer && state.activeTab === "settings") {
-        renderNotifySettings(settingsContainer);
+      requestAnimationFrame(updateTabLens);
+      const listEl = document.getElementById("ctm-list") || settingsContainer;
+      if (listEl && state.activeTab === "settings") {
+        renderNotifySettings(listEl);
       }
     };
 

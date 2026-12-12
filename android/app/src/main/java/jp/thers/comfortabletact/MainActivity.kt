@@ -301,6 +301,9 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                // ボトムシート等を開いたままページ遷移した場合に引っ張り更新が無効のまま残らないようリセット
+                isWebOverlayOpen = false
+                swipeRefresh.isEnabled = true
                 swipeRefresh.isRefreshing = false
                 CookieManager.getInstance().flush()
 
@@ -556,7 +559,7 @@ class MainActivity : AppCompatActivity() {
                 "background-color:#181d27!important;background-image:none!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
                 "body button,body input,body select,body textarea,body .btn,body .button{" +
                 "background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}" +
-                "body .Mrphs-topHeader button,body .Mrphs-topHeader .btn,body .Mrphs-topHeader a,body .Mrphs-topHeader div{" +
+                "body .Mrphs-topHeader button:not([class*=\"count\"]):not([class*=\"badge\"]),body .Mrphs-topHeader .btn:not([class*=\"count\"]):not([class*=\"badge\"]),body .Mrphs-topHeader a:not([class*=\"count\"]):not([class*=\"badge\"]),body .Mrphs-topHeader div:not([class*=\"count\"]):not([class*=\"badge\"]){" +
                 "background-color:transparent!important;background-image:none!important;border-color:transparent!important;}" +
                 "body a{color:#93c5fd!important;}"
             )
@@ -628,6 +631,13 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        fileUploadCallback?.onReceiveValue(null)
+        fileUploadCallback = null
+        pdfSaveExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     /**
