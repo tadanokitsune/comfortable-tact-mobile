@@ -282,9 +282,10 @@
             styleEl = doc.createElement("style");
             styleEl.id = "ctm-iframe-dark-style";
             styleEl.textContent =
-              "html,body,.portletBody,div,table,tr,td,th{background-color:#1a1f2b!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
-              "a{color:#93c5fd!important;}" +
-              "input,textarea,select,button{background-color:#263042!important;color:#f8fafc!important;border-color:#475569!important;}";
+              "html,body,.portletBody,div,section,article,nav,ul,ol,li,table,tr,td,th{background-color:#1a1f2b!important;background-image:none!important;color:#e5e7eb!important;border-color:#2d3748!important;}" +
+              "a{color:#93c5fd!important;background-color:transparent!important;}" +
+              ".navIntraTool,.navIntraTool li,.navIntraTool li span,.navIntraTool li a,.nav-tabs,.nav-tabs li,.nav-tabs li a{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}" +
+              "input,textarea,select,button,.button,.btn{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}";
             (doc.head || doc.documentElement).appendChild(styleEl);
           }
         } else if (styleEl) {

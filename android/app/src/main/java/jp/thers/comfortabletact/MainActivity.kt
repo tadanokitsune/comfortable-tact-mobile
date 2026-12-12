@@ -582,7 +582,7 @@ class MainActivity : AppCompatActivity() {
                     if (fdoc && fdoc.documentElement && !fdoc.getElementById('ctm-iframe-dark-style')) {
                       var fs = fdoc.createElement('style');
                       fs.id = 'ctm-iframe-dark-style';
-                      fs.textContent = 'html,body,.portletBody,div,table,tr,td,th{background-color:#1a1f2b!important;color:#e5e7eb!important;border-color:#2d3748!important;}a{color:#93c5fd!important;}input,textarea,select,button{background-color:#263042!important;color:#f8fafc!important;border-color:#475569!important;}';
+                      fs.textContent = 'html,body,.portletBody,div,section,article,nav,ul,ol,li,table,tr,td,th{background-color:#1a1f2b!important;background-image:none!important;color:#e5e7eb!important;border-color:#2d3748!important;}a{color:#93c5fd!important;background-color:transparent!important;}.navIntraTool,.navIntraTool li,.navIntraTool li span,.navIntraTool li a,.nav-tabs,.nav-tabs li,.nav-tabs li a{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}input,textarea,select,button,.button,.btn{background-color:#263042!important;background-image:none!important;color:#f8fafc!important;border-color:#475569!important;}';
                       (fdoc.head || fdoc.documentElement).appendChild(fs);
                     }
                   } catch(e) {}
