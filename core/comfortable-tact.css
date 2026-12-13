@@ -1749,12 +1749,12 @@ html.ctm-page-dark #selectSiteModal .tab-btn.active {
 }
 
 /* 残っていた白パーツの一括ダーク化（講義サイト一覧ボタン・モーダルタブ・オプション・✎・設定ボタン） */
-html.ctm-page-dark .Mrphs-sitesNav *,
-html.ctm-page-dark #linkNav *,
-html.ctm-page-dark [class*="sitesNav"] button,
-html.ctm-page-dark [class*="sitesNav"] a,
-html.ctm-page-dark [class*="all-sites"],
-html.ctm-page-dark [class*="all-sites"] *,
+html.ctm-page-dark .Mrphs-sitesNav *:not(.ctm-course-badge):not(.ctm-course-highlighted),
+html.ctm-page-dark #linkNav *:not(.ctm-course-badge):not(.ctm-course-highlighted),
+html.ctm-page-dark [class*="sitesNav"] button:not(.ctm-course-highlighted),
+html.ctm-page-dark [class*="sitesNav"] a:not(.ctm-course-highlighted),
+html.ctm-page-dark [class*="all-sites"]:not(.ctm-course-badge):not(.ctm-course-highlighted),
+html.ctm-page-dark [class*="all-sites"] *:not(.ctm-course-badge):not(.ctm-course-highlighted),
 html.ctm-page-dark [id*="all-sites"],
 html.ctm-page-dark [id*="allSites"],
 html.ctm-page-dark .Mrphs-sitesNav__menuitem,
@@ -1853,11 +1853,49 @@ html.ctm-page-dark body > :not(#ctm-fab):not(#ctm-backdrop):not(#ctm-sheet):not(
   border-color: #374151 !important;
 }
 
-/* ダークモード時の科目ハイライト色（読みやすい深めの背景色） */
-html.ctm-page-dark .ctm-course-danger { background-color: #451215 !important; }
-html.ctm-page-dark .ctm-course-warning { background-color: #45230a !important; }
-html.ctm-page-dark .ctm-course-soon { background-color: #0e331c !important; }
-html.ctm-page-dark .ctm-course-normal { background-color: #132544 !important; }
+/* ダークモード時の科目ハイライト色（読みやすい深めの背景色・iPad/PC 上部ナビ内でも維持） */
+html.ctm-page-dark .ctm-course-danger,
+html.ctm-page-dark #linkNav .ctm-course-danger,
+html.ctm-page-dark .Mrphs-sitesNav .ctm-course-danger { background-color: #451215 !important; }
+html.ctm-page-dark .ctm-course-warning,
+html.ctm-page-dark #linkNav .ctm-course-warning,
+html.ctm-page-dark .Mrphs-sitesNav .ctm-course-warning { background-color: #45230a !important; }
+html.ctm-page-dark .ctm-course-soon,
+html.ctm-page-dark #linkNav .ctm-course-soon,
+html.ctm-page-dark .Mrphs-sitesNav .ctm-course-soon { background-color: #0e331c !important; }
+html.ctm-page-dark .ctm-course-normal,
+html.ctm-page-dark #linkNav .ctm-course-normal,
+html.ctm-page-dark .Mrphs-sitesNav .ctm-course-normal { background-color: #132544 !important; }
+
+/* ダークモード時の「あと◯日」バッジ色（iPad/PC の上部ナビや講義サイト一覧内でも色を維持） */
+html.ctm-page-dark .ctm-course-badge.ctm-level-danger,
+html.ctm-page-dark #linkNav .ctm-course-badge.ctm-level-danger,
+html.ctm-page-dark .Mrphs-sitesNav .ctm-course-badge.ctm-level-danger {
+  background-color: var(--ctm-danger) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+html.ctm-page-dark .ctm-course-badge.ctm-level-warning,
+html.ctm-page-dark #linkNav .ctm-course-badge.ctm-level-warning,
+html.ctm-page-dark .Mrphs-sitesNav .ctm-course-badge.ctm-level-warning {
+  background-color: var(--ctm-warning) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+html.ctm-page-dark .ctm-course-badge.ctm-level-soon,
+html.ctm-page-dark #linkNav .ctm-course-badge.ctm-level-soon,
+html.ctm-page-dark .Mrphs-sitesNav .ctm-course-badge.ctm-level-soon {
+  background-color: var(--ctm-soon) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+html.ctm-page-dark .ctm-course-badge.ctm-level-normal,
+html.ctm-page-dark #linkNav .ctm-course-badge.ctm-level-normal,
+html.ctm-page-dark .Mrphs-sitesNav .ctm-course-badge.ctm-level-normal {
+  background-color: var(--ctm-normal) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
 
 /* JS 自動検出で白背景要素をダーク化 */
 html.ctm-page-dark [data-ctm-auto-dark="1"] {
