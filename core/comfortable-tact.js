@@ -19,15 +19,32 @@
   // =========================================================
   // 定数・設定
   // =========================================================
+  const SCRIPT_VERSION = "1.2.2";
+  const GITHUB_LATEST_RELEASE_API =
+    "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
+  const IOS_USERSCRIPT_DOWNLOAD_URL =
+    "https://github.com/tadanokitsune/comfortable-tact-mobile/releases/latest/download/comfortable-tact.user.js";
+  const IOS_USERSCRIPT_RAW_URL =
+    "https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js";
+
   const STORAGE_KEYS = {
     CACHE: "ctm_cache_v3",
     DONE: "ctm_done_v1",
     SETTINGS: "ctm_settings_v1",
     LAST_SEEN_NEWS: "ctm_last_seen_news_v1",
+    IOS_UPDATE_CACHE: "ctm_ios_update_cache_v1",
   };
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.2.2",
+      date: "2026/12/13",
+      title: "iOS / iPadOS 版のアップデート通知＆手順案内を追加しました",
+      items: [
+        "iPhone / iPad（Userscripts 版）でも新バージョンの通知バナーと「アップデート方法を見る」案内を表示できるようにしました（設定タブからいつでも手順確認・最新リンク取得が可能です）。",
+      ],
+    },
     {
       version: "1.2.1",
       date: "2026/12/13",
@@ -273,7 +290,8 @@
         el.id === "ctm-sheet" ||
         el.id === "ctm-news-backdrop" ||
         el.id === "ctm-glass-backdrop" ||
-        el.closest("#ctm-fab, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop") ||
+        el.id === "ctm-ios-update-backdrop" ||
+        el.closest("#ctm-fab, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop") ||
         el.classList.contains("ctm-course-highlighted") ||
         el.classList.contains("ctm-course-badge") ||
         el.classList.contains("ctm-star-btn") ||
@@ -376,6 +394,11 @@
       glassModal.classList.toggle("ctm-glass", isGlass);
       glassModal.classList.toggle("ctm-dark", isDark);
     }
+    const iosUpdateModal = document.getElementById("ctm-ios-update-modal");
+    if (iosUpdateModal) {
+      iosUpdateModal.classList.toggle("ctm-glass", isGlass);
+      iosUpdateModal.classList.toggle("ctm-dark", isDark);
+    }
     updateTabLens();
   }
 
@@ -400,13 +423,102 @@
     }
   }
 
+  function compareSemver(a, b) {
+    const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const va = pa[i] || 0;
+      const vb = pb[i] || 0;
+      if (va !== vb) return va - vb;
+    }
+    return 0;
+  }
+
+  async function checkIosUpdate(silent) {
+    if (window.AndroidTactBridge) return;
+    const now = Date.now();
+    if (silent) {
+      const cached = readStorage(STORAGE_KEYS.IOS_UPDATE_CACHE, null);
+      if (cached && cached.checkedAt && now - cached.checkedAt < 6 * 60 * 60 * 1000) {
+        if (cached.latestVersion && compareSemver(cached.latestVersion, SCRIPT_VERSION) > 0) {
+          state.updateInfo = {
+            hasUpdate: true,
+            currentVersion: SCRIPT_VERSION,
+            latestVersion: cached.latestVersion,
+            downloadUrl: IOS_USERSCRIPT_DOWNLOAD_URL,
+            isIos: true,
+          };
+          if (state.isOpen) renderTaskList();
+        }
+        return;
+      }
+    }
+
+    try {
+      const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+        method: "GET",
+        headers: { Accept: "application/vnd.github+json" },
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const latestVer = String(data.tag_name || "").replace(/^v/i, "").trim();
+      if (!latestVer) throw new Error("tag_name empty");
+
+      writeStorage(STORAGE_KEYS.IOS_UPDATE_CACHE, {
+        checkedAt: now,
+        latestVersion: latestVer,
+      });
+
+      const hasUpdate = compareSemver(latestVer, SCRIPT_VERSION) > 0;
+      state.updateInfo = {
+        hasUpdate,
+        currentVersion: SCRIPT_VERSION,
+        latestVersion: latestVer,
+        downloadUrl: IOS_USERSCRIPT_DOWNLOAD_URL,
+        isIos: true,
+      };
+      if (!silent) {
+        state.updateStatusText = hasUpdate
+          ? `新しいバージョン v${latestVer} が利用可能です（現在: v${SCRIPT_VERSION}）`
+          : `最新版です（v${SCRIPT_VERSION}）`;
+      }
+      if (state.isOpen) {
+        renderTaskList();
+      }
+    } catch (_) {
+      if (!silent) {
+        state.updateStatusText = `自動確認できませんでした（現在: v${SCRIPT_VERSION}）。下の「手順を見る」から最新版を取得できます。`;
+        if (state.isOpen && state.activeTab === "settings") {
+          const listEl = document.getElementById("ctm-list");
+          if (listEl) renderNotifySettings(listEl);
+        }
+      }
+    }
+  }
+
   function createUpdateBannerIfNeeded() {
-    if (!window.AndroidTactBridge || !state.updateInfo || !state.updateInfo.hasUpdate) {
+    if (!state.updateInfo || !state.updateInfo.hasUpdate) {
       return null;
     }
     const info = state.updateInfo;
     const banner = document.createElement("div");
     banner.className = "ctm-update-banner";
+
+    if (!window.AndroidTactBridge) {
+      // iOS / Userscript 版専用バナー
+      banner.innerHTML = `
+        <p class="ctm-update-banner-title">🆕 新しいバージョン（v${info.latestVersion}）があります</p>
+        <p class="ctm-update-banner-desc">現在: v${info.currentVersion} → 最新: v${info.latestVersion}\nSafari から最新ファイルを保存してアップデートできます。</p>
+        <button type="button" class="ctm-primary-btn" id="ctm-ios-open-update-guide-btn">アップデート方法を見る</button>
+      `;
+      banner.querySelector("#ctm-ios-open-update-guide-btn").addEventListener("click", () => {
+        openIosUpdateGuideModal();
+      });
+      return banner;
+    }
+
     banner.innerHTML = `
       <p class="ctm-update-banner-title">🆕 新しいバージョン（v${info.latestVersion}）があります</p>
       <p class="ctm-update-banner-desc">現在: v${info.currentVersion} → 最新: v${info.latestVersion}\nアプリ内でそのままダウンロードして上書き更新できます。</p>
@@ -2263,8 +2375,34 @@
       }
     }
 
-    // Android アプリ以外の環境（Userscript等）では通知設定セクションは省略
+    // Android アプリ以外の環境（iOS / Userscript 版）では通知設定は省略し、iOS 用アップデート案内を表示
     if (!window.AndroidTactBridge) {
+      const hasNew = Boolean(state.updateInfo && state.updateInfo.hasUpdate);
+      const iosUpdateCard = document.createElement("div");
+      iosUpdateCard.className = "ctm-settings-card";
+      iosUpdateCard.innerHTML = `
+        <p class="ctm-settings-title">📲 iPhone / iPad のアップデート</p>
+        <p class="ctm-settings-desc" id="ctm-ios-update-status-desc">${
+          state.updateStatusText ||
+          (hasNew
+            ? `新しいバージョン v${state.updateInfo.latestVersion} が利用可能です（現在: v${SCRIPT_VERSION}）`
+            : `現在のバージョン: v${SCRIPT_VERSION}`)
+        }</p>
+        <div class="ctm-ios-update-actions">
+          <button type="button" class="ctm-primary-btn" id="ctm-ios-guide-btn">アップデート方法を見る</button>
+          <button type="button" class="ctm-icon-btn" id="ctm-ios-check-btn">更新を確認</button>
+        </div>
+      `;
+      container.appendChild(iosUpdateCard);
+
+      iosUpdateCard.querySelector("#ctm-ios-guide-btn").addEventListener("click", () => {
+        openIosUpdateGuideModal();
+      });
+      iosUpdateCard.querySelector("#ctm-ios-check-btn").addEventListener("click", () => {
+        state.updateStatusText = "最新バージョンを確認しています...";
+        renderNotifySettings(container);
+        checkIosUpdate(false);
+      });
       return;
     }
 
@@ -2675,9 +2813,10 @@
         node.id === "ctm-sheet" ||
         node.id === "ctm-news-backdrop" ||
         node.id === "ctm-glass-backdrop" ||
+        node.id === "ctm-ios-update-backdrop" ||
         node.classList?.contains("ctm-course-badge") ||
         node.classList?.contains("ctm-star-btn") ||
-        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop")
+        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop")
       );
     };
     const observer = new MutationObserver((mutations) => {
@@ -2863,6 +3002,76 @@
   }
 
   // =========================================================
+  // iOS / iPadOS (Userscript) 専用アップデート手順モーダル
+  // =========================================================
+  function openIosUpdateGuideModal() {
+    let backdrop = document.getElementById("ctm-ios-update-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "ctm-ios-update-backdrop";
+      backdrop.innerHTML = `
+        <div id="ctm-ios-update-modal" role="dialog" aria-label="iOS アップデート方法">
+          <div class="ctm-glass-modal-head">
+            <h3 class="ctm-glass-modal-title">📲 iPhone / iPad の更新方法</h3>
+            <button type="button" class="ctm-icon-btn" id="ctm-ios-update-close-btn">閉じる</button>
+          </div>
+          <div class="ctm-glass-modal-body">
+            <p class="ctm-glass-desc" id="ctm-ios-update-ver-note"></p>
+            <ol class="ctm-ios-steps">
+              <li>下の <strong>「最新版をダウンロード」</strong> を <strong>長押し</strong> → <strong>「リンク先のファイルをダウンロード」</strong> を選びます。</li>
+              <li>「ファイル」アプリで Userscripts に指定したフォルダ（例：「ダウンロード」）を開き、<strong>古い <code>comfortable-tact.user.js</code> を削除</strong>します。</li>
+              <li>Safari で TACT を再読み込みすると最新版が反映されます（右上の「📢お知らせ」で最新バージョンを確認できます）。</li>
+            </ol>
+            <div class="ctm-ios-link-box">
+              <a class="ctm-primary-btn ctm-ios-dl-link" href="${IOS_USERSCRIPT_DOWNLOAD_URL}" target="_blank" rel="noopener">最新版をダウンロード（長押し推奨）</a>
+              <button type="button" class="ctm-icon-btn" id="ctm-ios-copy-url-btn">ダウンロード URL をコピー</button>
+              <a class="ctm-ios-raw-link" href="${IOS_USERSCRIPT_RAW_URL}" target="_blank" rel="noopener">Userscripts 拡張機能で直接開く（上級者向け）</a>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeIosUpdateGuideModal();
+      });
+      backdrop.querySelector("#ctm-ios-update-close-btn").addEventListener("click", closeIosUpdateGuideModal);
+      backdrop.querySelector("#ctm-ios-copy-url-btn").addEventListener("click", () => {
+        const btn = backdrop.querySelector("#ctm-ios-copy-url-btn");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(IOS_USERSCRIPT_DOWNLOAD_URL).then(() => {
+            if (btn) btn.textContent = "コピーしました！Safari に貼り付けてください";
+            setTimeout(() => {
+              if (btn) btn.textContent = "ダウンロード URL をコピー";
+            }, 2500);
+          }).catch(() => {
+            window.prompt("下の URL をコピーして Safari で開いてください", IOS_USERSCRIPT_DOWNLOAD_URL);
+          });
+        } else {
+          window.prompt("下の URL をコピーして Safari で開いてください", IOS_USERSCRIPT_DOWNLOAD_URL);
+        }
+      });
+    }
+
+    const noteEl = backdrop.querySelector("#ctm-ios-update-ver-note");
+    if (noteEl) {
+      if (state.updateInfo && state.updateInfo.hasUpdate) {
+        noteEl.textContent = `現在: v${SCRIPT_VERSION} → 最新: v${state.updateInfo.latestVersion} が公開されています。`;
+      } else {
+        noteEl.textContent = `現在ご利用中のバージョン: v${SCRIPT_VERSION}（Safari の Userscripts 拡張機能用）`;
+      }
+    }
+
+    backdrop.classList.add("ctm-open");
+    applyTheme();
+  }
+
+  function closeIosUpdateGuideModal() {
+    const backdrop = document.getElementById("ctm-ios-update-backdrop");
+    if (backdrop) backdrop.classList.remove("ctm-open");
+  }
+
+  // =========================================================
   // アップデートお知らせモーダル（最新表示＋左サイドバーで過去10件切替）
   // =========================================================
   function ensureNewsModal() {
@@ -2994,6 +3203,12 @@
           }
         }, 2500);
       }
+    } else if (!state.updateCheckedOnce && !window.AndroidTactBridge) {
+      // iOS / Userscript 版でも 6 時間キャッシュ付きで最新リリースを静かに確認
+      state.updateCheckedOnce = true;
+      setTimeout(() => {
+        checkIosUpdate(true);
+      }, 2500);
     }
   }
 

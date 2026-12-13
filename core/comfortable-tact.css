@@ -2064,3 +2064,125 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   color: #ffffff !important;
   border-color: rgba(255, 255, 255, 0.35) !important;
 }
+
+/* =========================================================
+   iOS / iPadOS 専用アップデート手順モーダル＆設定カード
+   ========================================================= */
+.ctm-ios-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+#ctm-ios-update-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483645;
+  background: rgba(15, 23, 42, 0.48);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+#ctm-ios-update-backdrop.ctm-open {
+  display: flex;
+}
+
+#ctm-ios-update-modal {
+  width: 100%;
+  max-width: 440px;
+  max-height: 85vh;
+  overflow-y: auto;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+#ctm-ios-update-modal.ctm-dark {
+  background: #181d27;
+  color: #f3f4f6;
+  border-color: #2d3748;
+}
+
+#ctm-ios-update-modal.ctm-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(241, 245, 249, 0.68));
+  -webkit-backdrop-filter: blur(28px) saturate(195%);
+  backdrop-filter: blur(28px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+}
+
+#ctm-ios-update-modal.ctm-glass.ctm-dark {
+  background: linear-gradient(180deg, rgba(24, 30, 44, 0.80), rgba(15, 23, 42, 0.74));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.ctm-ios-steps {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #1f2937;
+}
+
+.ctm-ios-steps li {
+  margin-bottom: 8px;
+}
+
+.ctm-ios-steps code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.ctm-ios-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ctm-ios-dl-link {
+  display: block;
+  text-align: center;
+  text-decoration: none !important;
+  color: #ffffff !important;
+  padding: 11px 14px !important;
+}
+
+.ctm-ios-raw-link {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  color: #2563eb;
+  text-decoration: underline;
+  padding: 4px 0;
+}
+
+#ctm-ios-update-modal.ctm-dark .ctm-glass-modal-title,
+#ctm-ios-update-modal.ctm-dark .ctm-ios-steps,
+#ctm-ios-update-modal.ctm-dark .ctm-icon-btn {
+  color: #f8fafc !important;
+}
+
+#ctm-ios-update-modal.ctm-dark .ctm-glass-desc {
+  color: #cbd5e1 !important;
+}
+
+#ctm-ios-update-modal.ctm-dark .ctm-ios-raw-link {
+  color: #93c5fd !important;
+}
+
+#ctm-ios-update-modal.ctm-dark:not(.ctm-glass) .ctm-icon-btn {
+  background-color: #1f2937 !important;
+  background-image: none !important;
+  border-color: #374151 !important;
+}
