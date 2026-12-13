@@ -29,6 +29,15 @@
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
     {
+      version: "1.2.1",
+      date: "2026/12/13",
+      title: "メニューの左右スワイプ切替＆iPad ダークモード表示を改善しました",
+      items: [
+        "課題一覧メニュー内で左右にスワイプするだけで「すべて」「課題」「小テスト」「完了済み」「資料」「設定」の各タブを切り替えられるようになりました。",
+        "iPad や幅広画面のダークモード時に、上部科目一覧の「あと◯日」バッジの色が消えてしまう不具合を修正しました。",
+      ],
+    },
+    {
       version: "1.2.0",
       date: "2026/12/13",
       title: "Liquid Glass UI・TACT 本体ダークモード・添付安定化を搭載しました",
@@ -993,15 +1002,127 @@
     document.getElementById("ctm-refresh-btn").addEventListener("click", () => loadAllData(true));
     document.getElementById("ctm-news-btn").addEventListener("click", () => openNewsModal(0));
     setupSheetHandleDrag(sheet);
+    setupSheetHorizontalSwipe();
     document.getElementById("ctm-tabs").addEventListener("click", (e) => {
       const btn = e.target.closest(".ctm-tab");
       if (!btn) return;
-      state.activeTab = btn.getAttribute("data-tab");
-      document.querySelectorAll(".ctm-tab").forEach((el) => {
-        el.classList.toggle("ctm-active", el === btn);
-      });
-      updateTabLens();
-      renderTaskList();
+      activateTab(btn.getAttribute("data-tab"));
+    });
+  }
+
+  function activateTab(tabName, slideDir = "") {
+    const tabs = Array.from(document.querySelectorAll("#ctm-tabs .ctm-tab"));
+    const targetBtn = tabs.find((el) => el.getAttribute("data-tab") === tabName);
+    if (!targetBtn) return;
+
+    state.activeTab = tabName;
+    tabs.forEach((el) => {
+      el.classList.toggle("ctm-active", el === targetBtn);
+    });
+    try {
+      targetBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    } catch (_) {
+    }
+    updateTabLens();
+    renderTaskList();
+
+    const listEl = document.getElementById("ctm-list");
+    if (listEl) {
+      listEl.scrollTop = 0;
+      if (slideDir === "left" || slideDir === "right") {
+        listEl.classList.remove("ctm-slide-from-right", "ctm-slide-from-left");
+        void listEl.offsetWidth;
+        listEl.classList.add(slideDir === "left" ? "ctm-slide-from-right" : "ctm-slide-from-left");
+      }
+    }
+  }
+
+  function setupSheetHorizontalSwipe() {
+    const listEl = document.getElementById("ctm-list");
+    if (!listEl) return;
+
+    let tracking = false;
+    let lockedAxis = null; // "x" | "y" | null
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let startTime = 0;
+
+    listEl.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      const target = e.target;
+      // 設定タブ内のガラススライダーや入力欄、保存資料の長押しドラッグ中は無効化
+      if (
+        (target && target.closest(".ctm-theme-slider, .ctm-icon-slider, .ctm-glass-toggle-slider, input, select, textarea")) ||
+        document.querySelector(".ctm-pdf-card-dragging")
+      ) {
+        tracking = false;
+        return;
+      }
+      tracking = true;
+      lockedAxis = null;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      lastX = startX;
+      startTime = Date.now();
+    }, { passive: true });
+
+    listEl.addEventListener("touchmove", (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      if (document.querySelector(".ctm-pdf-card-dragging")) {
+        tracking = false;
+        return;
+      }
+      const curX = e.touches[0].clientX;
+      const curY = e.touches[0].clientY;
+      const dx = curX - startX;
+      const dy = curY - startY;
+      lastX = curX;
+
+      if (lockedAxis === null) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)) {
+          lockedAxis = "y";
+          return;
+        }
+        if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          lockedAxis = "x";
+        }
+      }
+      if (lockedAxis === "x" && e.cancelable) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    const finishSwipe = () => {
+      if (!tracking) return;
+      const wasX = lockedAxis === "x";
+      const dx = lastX - startX;
+      const dt = Math.max(1, Date.now() - startTime);
+      tracking = false;
+      lockedAxis = null;
+
+      if (!wasX) return;
+      if (Math.abs(dx) < 48 && !(Math.abs(dx) >= 28 && dt < 220)) return;
+
+      const tabNames = Array.from(document.querySelectorAll("#ctm-tabs .ctm-tab"))
+        .map((el) => el.getAttribute("data-tab"))
+        .filter(Boolean);
+      const curIdx = tabNames.indexOf(state.activeTab);
+      if (curIdx < 0) return;
+
+      if (dx < 0 && curIdx < tabNames.length - 1) {
+        // 左スワイプ → 次のタブへ
+        activateTab(tabNames[curIdx + 1], "left");
+      } else if (dx > 0 && curIdx > 0) {
+        // 右スワイプ → 前のタブへ
+        activateTab(tabNames[curIdx - 1], "right");
+      }
+    };
+
+    listEl.addEventListener("touchend", finishSwipe);
+    listEl.addEventListener("touchcancel", () => {
+      tracking = false;
+      lockedAxis = null;
     });
   }
 
