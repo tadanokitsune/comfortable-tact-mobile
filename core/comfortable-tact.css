@@ -2762,3 +2762,55 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   border-color: rgba(255, 255, 255, 0.22) !important;
   color: #e0f2fe !important;
 }
+
+/* お知らせ過去バージョンまとめ表示 */
+.ctm-news-archive-group {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.ctm-news-archive-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ctm-news-archive-ver {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1d4ed8;
+  background: #eff6ff;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ctm-news-archive-date {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.ctm-news-archive-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #111827;
+}
+
+#ctm-news-modal.ctm-dark .ctm-news-archive-group {
+  border-top-color: #374151;
+}
+
+#ctm-news-modal.ctm-dark .ctm-news-archive-ver {
+  background: rgba(59, 130, 246, 0.24);
+  color: #bfdbfe;
+}
+
+#ctm-news-modal.ctm-dark .ctm-news-archive-date {
+  color: #9ca3af;
+}
+
+#ctm-news-modal.ctm-dark .ctm-news-archive-title {
+  color: #f8fafc;
+}

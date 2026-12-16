@@ -4202,9 +4202,31 @@
     applyTheme();
   }
 
+  function buildDisplayAnnouncements() {
+    if (RELEASE_ANNOUNCEMENTS.length <= 10) {
+      return RELEASE_ANNOUNCEMENTS;
+    }
+    const recent = RELEASE_ANNOUNCEMENTS.slice(0, 9);
+    const archived = RELEASE_ANNOUNCEMENTS.slice(9);
+    const newestArchived = archived[0];
+    const oldestArchived = archived[archived.length - 1];
+    return [
+      ...recent,
+      {
+        isArchiveSummary: true,
+        navVer: `〜v${newestArchived.version}`,
+        navDate: "過去のまとめ",
+        badgeText: `まとめ v${oldestArchived.version}〜v${newestArchived.version}`,
+        title: `過去のアップデートまとめ（v${oldestArchived.version} 〜 v${newestArchived.version}）`,
+        date: `${oldestArchived.date} 〜 ${newestArchived.date}`,
+        archivedEntries: archived,
+      },
+    ];
+  }
+
   function renderNewsModal(selectedIndex = 0) {
     ensureNewsModal();
-    const list = RELEASE_ANNOUNCEMENTS.slice(0, 10);
+    const list = buildDisplayAnnouncements();
     if (list.length === 0) return;
 
     const idx = Math.max(0, Math.min(selectedIndex, list.length - 1));
@@ -4218,14 +4240,39 @@
       btn.type = "button";
       btn.className = `ctm-news-nav-item${i === idx ? " ctm-active" : ""}`;
       btn.innerHTML = `
-        <span class="ctm-news-nav-ver">v${entry.version}</span>
-        <span class="ctm-news-nav-date">${entry.date}</span>
+        <span class="ctm-news-nav-ver">${entry.isArchiveSummary ? entry.navVer : `v${entry.version}`}</span>
+        <span class="ctm-news-nav-date">${entry.isArchiveSummary ? entry.navDate : entry.date}</span>
       `;
       btn.addEventListener("click", () => renderNewsModal(i));
       sidebar.appendChild(btn);
     });
 
     const current = list[idx];
+    if (current.isArchiveSummary) {
+      const sectionsHtml = (current.archivedEntries || [])
+        .map((entry) => {
+          const items = (entry.items || []).map((line) => `<li>${line}</li>`).join("");
+          return `
+            <div class="ctm-news-archive-group">
+              <div class="ctm-news-archive-head">
+                <span class="ctm-news-archive-ver">v${entry.version}</span>
+                <span class="ctm-news-archive-date">${entry.date}</span>
+              </div>
+              <p class="ctm-news-archive-title">${entry.title}</p>
+              <ul class="ctm-news-list">${items}</ul>
+            </div>
+          `;
+        })
+        .join("");
+      content.innerHTML = `
+        <span class="ctm-news-badge">${current.badgeText}</span>
+        <h4 class="ctm-news-item-title">${current.title}</h4>
+        <p class="ctm-news-item-date">${current.date}</p>
+        ${sectionsHtml}
+      `;
+      return;
+    }
+
     const itemsHtml = (current.items || []).map((line) => `<li>${line}</li>`).join("");
     content.innerHTML = `
       <span class="ctm-news-badge">${idx === 0 ? "最新 " : ""}v${current.version}</span>
