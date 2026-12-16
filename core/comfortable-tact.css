@@ -2481,7 +2481,8 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   opacity: 1;
 }
 
-/* ダークモード（通常・ガラス共通ベース） */
+/* ダークモード（通常・ガラス共通ベース：ボトムシート内＆モーダル内） */
+#ctm-sheet.ctm-dark .ctm-picker-trigger,
 #ctm-manual-task-modal.ctm-dark .ctm-picker-trigger,
 #ctm-local-pdf-modal.ctm-dark .ctm-picker-trigger {
   background-color: #1f2937 !important;
@@ -2489,6 +2490,7 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   color: #f8fafc !important;
 }
 
+#ctm-sheet.ctm-dark .ctm-picker-menu,
 #ctm-manual-task-modal.ctm-dark .ctm-picker-menu,
 #ctm-local-pdf-modal.ctm-dark .ctm-picker-menu {
   background-color: #111827 !important;
@@ -2496,29 +2498,34 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
 
+#ctm-sheet.ctm-dark .ctm-picker-item,
 #ctm-manual-task-modal.ctm-dark .ctm-picker-item,
 #ctm-local-pdf-modal.ctm-dark .ctm-picker-item {
   color: #e5e7eb !important;
 }
 
+#ctm-sheet.ctm-dark .ctm-picker-item.ctm-selected,
 #ctm-manual-task-modal.ctm-dark .ctm-picker-item.ctm-selected,
 #ctm-local-pdf-modal.ctm-dark .ctm-picker-item.ctm-selected {
   background-color: rgba(59, 130, 246, 0.24) !important;
   color: #bfdbfe !important;
 }
 
+#ctm-sheet.ctm-dark .ctm-picker-check,
 #ctm-manual-task-modal.ctm-dark .ctm-picker-check,
 #ctm-local-pdf-modal.ctm-dark .ctm-picker-check {
   color: #60a5fa !important;
 }
 
-/* Liquid Glass（ライト・ダーク） */
+/* Liquid Glass（ライト・ダーク：ボトムシート内＆モーダル内） */
+#ctm-sheet.ctm-glass .ctm-picker-trigger,
 #ctm-manual-task-modal.ctm-glass .ctm-picker-trigger,
 #ctm-local-pdf-modal.ctm-glass .ctm-picker-trigger {
   background-color: rgba(255, 255, 255, 0.56) !important;
   border-color: rgba(255, 255, 255, 0.72) !important;
 }
 
+#ctm-sheet.ctm-glass .ctm-picker-menu,
 #ctm-manual-task-modal.ctm-glass .ctm-picker-menu,
 #ctm-local-pdf-modal.ctm-glass .ctm-picker-menu {
   background-color: rgba(255, 255, 255, 0.78) !important;
@@ -2527,12 +2534,14 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   border-color: rgba(255, 255, 255, 0.72) !important;
 }
 
+#ctm-sheet.ctm-glass.ctm-dark .ctm-picker-trigger,
 #ctm-manual-task-modal.ctm-glass.ctm-dark .ctm-picker-trigger,
 #ctm-local-pdf-modal.ctm-glass.ctm-dark .ctm-picker-trigger {
   background-color: rgba(30, 41, 59, 0.62) !important;
   border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
+#ctm-sheet.ctm-glass.ctm-dark .ctm-picker-menu,
 #ctm-manual-task-modal.ctm-glass.ctm-dark .ctm-picker-menu,
 #ctm-local-pdf-modal.ctm-glass.ctm-dark .ctm-picker-menu {
   background-color: rgba(15, 23, 42, 0.82) !important;
@@ -2697,5 +2706,59 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
 #ctm-manual-task-modal.ctm-glass.ctm-dark .ctm-dt-preview {
   background-color: rgba(30, 58, 138, 0.42) !important;
   border-bottom-color: rgba(255, 255, 255, 0.16) !important;
+  color: #e0f2fe !important;
+}
+
+/* よく使う時刻のクイック選択ボタン */
+.ctm-dt-quick-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 6px 8px 8px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.ctm-dt-quick-btn {
+  padding: 6px 4px !important;
+  border-radius: 8px !important;
+  border: 1px solid #cbd5e1 !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #1e40af !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ctm-dt-quick-btn:active {
+  transform: scale(0.96);
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-dt-quick-row {
+  border-top-color: #374151 !important;
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-dt-quick-btn {
+  background-color: #1f2937 !important;
+  border-color: #475569 !important;
+  color: #bfdbfe !important;
+}
+
+#ctm-manual-task-modal.ctm-glass .ctm-dt-quick-row {
+  border-top-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+#ctm-manual-task-modal.ctm-glass .ctm-dt-quick-btn {
+  background-color: rgba(255, 255, 255, 0.65) !important;
+  border-color: rgba(255, 255, 255, 0.8) !important;
+}
+
+#ctm-manual-task-modal.ctm-glass.ctm-dark .ctm-dt-quick-row {
+  border-top-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+#ctm-manual-task-modal.ctm-glass.ctm-dark .ctm-dt-quick-btn {
+  background-color: rgba(30, 41, 59, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
   color: #e0f2fe !important;
 }

@@ -1976,14 +1976,14 @@
       moveBox.style.borderTop = "none";
       moveBox.style.paddingTop = "0";
 
-      const select = document.createElement("select");
-      select.className = "ctm-select";
-      candidateFolders.forEach((cand) => {
-        const opt = document.createElement("option");
-        opt.value = cand;
-        opt.textContent = cand;
-        select.appendChild(opt);
-      });
+      const pickerHost = document.createElement("div");
+      pickerHost.style.flex = "1";
+      pickerHost.style.minWidth = "0";
+      const bulkPicker = renderCustomPicker(
+        pickerHost,
+        candidateFolders.map((cand) => ({ value: cand, label: `📁 ${cand}` })),
+        candidateFolders[0]
+      );
 
       const row1 = document.createElement("div");
       row1.className = "ctm-move-row";
@@ -1992,18 +1992,20 @@
       applySelectBtn.className = "ctm-primary-btn";
       applySelectBtn.textContent = "一括移動";
       applySelectBtn.addEventListener("click", () => {
+        const destFolder = bulkPicker.getValue();
         selectedIds.forEach((id) => {
           try {
-            window.AndroidTactBridge.updateFavoritePdfFolder(id, select.value);
+            window.AndroidTactBridge.updateFavoritePdfFolder(id, destFolder);
           } catch (_) {
           }
         });
+        delete state.collapsedPdfFolders[destFolder];
         state.selectedPdfIds = {};
         state.bulkMoveOpen = false;
         state.pdfSelectMode = false;
         renderFavoritePdfs(container);
       });
-      row1.appendChild(select);
+      row1.appendChild(pickerHost);
       row1.appendChild(applySelectBtn);
 
       const row2 = document.createElement("div");
@@ -2325,15 +2327,14 @@
           const moveBox = document.createElement("div");
           moveBox.className = "ctm-move-box";
 
-          const select = document.createElement("select");
-          select.className = "ctm-select";
-          candidateFolders.forEach((cand) => {
-            const opt = document.createElement("option");
-            opt.value = cand;
-            opt.textContent = cand;
-            if (cand === fname) opt.selected = true;
-            select.appendChild(opt);
-          });
+          const pickerHost = document.createElement("div");
+          pickerHost.style.flex = "1";
+          pickerHost.style.minWidth = "0";
+          const singlePicker = renderCustomPicker(
+            pickerHost,
+            candidateFolders.map((cand) => ({ value: cand, label: `📁 ${cand}` })),
+            fname
+          );
 
           const row1 = document.createElement("div");
           row1.className = "ctm-move-row";
@@ -2342,14 +2343,16 @@
           applySelectBtn.className = "ctm-primary-btn";
           applySelectBtn.textContent = "移動";
           applySelectBtn.addEventListener("click", () => {
+            const destFolder = singlePicker.getValue();
             try {
-              window.AndroidTactBridge.updateFavoritePdfFolder(item.id, select.value);
+              window.AndroidTactBridge.updateFavoritePdfFolder(item.id, destFolder);
             } catch (_) {
             }
+            delete state.collapsedPdfFolders[destFolder];
             state.editingPdfFolderId = null;
             renderFavoritePdfs(container);
           });
-          row1.appendChild(select);
+          row1.appendChild(pickerHost);
           row1.appendChild(applySelectBtn);
 
           const row2 = document.createElement("div");
@@ -2453,25 +2456,26 @@
       });
     } else {
       themeCard.innerHTML = `
-        <div class="ctm-settings-row">
-          <div>
-            <p class="ctm-settings-title">テーマ（ダークモード）</p>
-            <p class="ctm-settings-desc">TACT 本体とパネルの表示テーマを切り替えます。</p>
-          </div>
-          <select class="ctm-select" id="ctm-theme-select">
-            <option value="auto" ${state.notifySettings.themeMode === "auto" ? "selected" : ""}>自動（端末設定）</option>
-            <option value="light" ${state.notifySettings.themeMode === "light" ? "selected" : ""}>ライト</option>
-            <option value="dark" ${state.notifySettings.themeMode === "dark" ? "selected" : ""}>ダーク</option>
-          </select>
-        </div>
+        <p class="ctm-settings-title">テーマ（ダークモード）</p>
+        <p class="ctm-settings-desc" style="margin-bottom:8px;">TACT 本体とパネルの表示テーマを切り替えます。</p>
+        <div id="ctm-theme-picker-host"></div>
       `;
       container.appendChild(themeCard);
-      themeCard.querySelector("#ctm-theme-select").addEventListener("change", (e) => {
-        state.notifySettings.themeMode = e.target.value;
-        saveNotifySettings();
-        applyTheme();
-        renderNotifySettings(container);
-      });
+      renderCustomPicker(
+        themeCard.querySelector("#ctm-theme-picker-host"),
+        [
+          { value: "auto", label: "自動（端末設定）" },
+          { value: "light", label: "ライト" },
+          { value: "dark", label: "ダーク" },
+        ],
+        state.notifySettings.themeMode || "auto",
+        (val) => {
+          state.notifySettings.themeMode = val;
+          saveNotifySettings();
+          applyTheme();
+          renderNotifySettings(container);
+        }
+      );
     }
 
     // 0.55. Liquid Glass 設定ボタン（ポップアップを開く）
@@ -2663,29 +2667,26 @@
     // 1.6. バックグラウンド定期同期の間隔設定
     const syncCard = document.createElement("div");
     syncCard.className = "ctm-settings-card";
-    const optionsHtml = SYNC_INTERVAL_OPTIONS.map(
-      (opt) =>
-        `<option value="${opt.hours}" ${state.notifySettings.syncIntervalHours === opt.hours ? "selected" : ""}>${opt.label}</option>`
-    ).join("");
     syncCard.innerHTML = `
-      <div class="ctm-settings-row">
-        <div>
-          <p class="ctm-settings-title">バックグラウンド同期の間隔</p>
-          <p class="ctm-settings-desc">アプリを閉じている間に裏で TACT を確認する頻度です。</p>
-        </div>
-        <select class="ctm-select" id="ctm-sync-interval-select">${optionsHtml}</select>
-      </div>
+      <p class="ctm-settings-title">バックグラウンド同期の間隔</p>
+      <p class="ctm-settings-desc" style="margin-bottom:8px;">アプリを閉じている間に裏で TACT を確認する頻度です。</p>
+      <div id="ctm-sync-interval-picker-host"></div>
     `;
     container.appendChild(syncCard);
 
-    syncCard.querySelector("#ctm-sync-interval-select").addEventListener("change", (e) => {
-      const hours = parseInt(e.target.value, 10);
-      if (!Number.isFinite(hours) || hours < 0) return;
-      state.notifySettings.syncIntervalHours = hours;
-      saveNotifySettings();
-      syncNotificationsToNative();
-      renderNotifySettings(container);
-    });
+    renderCustomPicker(
+      syncCard.querySelector("#ctm-sync-interval-picker-host"),
+      SYNC_INTERVAL_OPTIONS.map((opt) => ({ value: String(opt.hours), label: opt.label })),
+      String(state.notifySettings.syncIntervalHours),
+      (val) => {
+        const hours = parseInt(val, 10);
+        if (!Number.isFinite(hours) || hours < 0) return;
+        state.notifySettings.syncIntervalHours = hours;
+        saveNotifySettings();
+        syncNotificationsToNative();
+        renderNotifySettings(container);
+      }
+    );
 
     // 2. プリセット選択 + カスタムチップ
     const timingCard = document.createElement("div");
@@ -2753,19 +2754,25 @@
       <p class="ctm-settings-desc">例：「2時間前」「45分前」「2日前」など自由に設定できます。</p>
       <div class="ctm-custom-form">
         <input type="number" min="1" max="999" value="2" class="ctm-input" id="ctm-custom-val" />
-        <select class="ctm-select" id="ctm-custom-unit">
-          <option value="60">時間前</option>
-          <option value="1">分前</option>
-          <option value="1440">日前</option>
-        </select>
+        <div id="ctm-custom-unit-picker-host" style="flex:1;min-width:96px;"></div>
         <button type="button" class="ctm-primary-btn" id="ctm-custom-add">追加</button>
       </div>
     `;
     container.appendChild(customCard);
 
+    const customUnitPicker = renderCustomPicker(
+      customCard.querySelector("#ctm-custom-unit-picker-host"),
+      [
+        { value: "60", label: "時間前" },
+        { value: "1", label: "分前" },
+        { value: "1440", label: "日前" },
+      ],
+      "60"
+    );
+
     customCard.querySelector("#ctm-custom-add").addEventListener("click", () => {
       const val = parseInt(customCard.querySelector("#ctm-custom-val").value, 10);
-      const unit = parseInt(customCard.querySelector("#ctm-custom-unit").value, 10);
+      const unit = parseInt(customUnitPicker.getValue(), 10);
       if (!Number.isFinite(val) || val <= 0) return;
       const totalMinutes = val * unit;
       if (!state.notifySettings.offsetsMinutes.includes(totalMinutes)) {
@@ -3083,6 +3090,9 @@
 
   // ネイティブ側から端末 PDF 取り込み完了を受け取るコールバック
   window.__CTM_ON_LOCAL_PDF_IMPORTED__ = function () {
+    if (state.lastImportedPdfFolder) {
+      delete state.collapsedPdfFolders[state.lastImportedPdfFolder];
+    }
     if (state.isOpen && state.activeTab === "pdfs") {
       renderTaskList();
     }
@@ -3542,6 +3552,32 @@
     });
 
     root.appendChild(wheelsWrap);
+
+    // よく使う締切時刻のワンタップクイックボタン
+    const quickRow = document.createElement("div");
+    quickRow.className = "ctm-dt-quick-row";
+    const QUICK_TIMES = [
+      { label: "12:00", h: 12, m: 0 },
+      { label: "17:00", h: 17, m: 0 },
+      { label: "23:55", h: 23, m: 55 },
+      { label: "23:59", h: 23, m: 59 },
+    ];
+    QUICK_TIMES.forEach((qt) => {
+      const qBtn = document.createElement("button");
+      qBtn.type = "button";
+      qBtn.className = "ctm-dt-quick-btn";
+      qBtn.textContent = qt.label;
+      qBtn.addEventListener("click", () => {
+        selHour = qt.h;
+        selMinute = qt.m;
+        hourCol.scroller.scrollTo({ top: selHour * ITEM_H, behavior: "smooth" });
+        minCol.scroller.scrollTo({ top: selMinute * ITEM_H, behavior: "smooth" });
+        updatePreview();
+      });
+      quickRow.appendChild(qBtn);
+    });
+    root.appendChild(quickRow);
+
     containerEl.appendChild(root);
     updatePreview();
 
@@ -3651,11 +3687,39 @@
     const syncCustomVisibility = (val) => {
       customInput.style.display = val === "__CUSTOM__" ? "block" : "none";
     };
-    const coursePicker = renderCustomPicker(pickerHost, pickerOptions, initialCourseVal, (val) => {
+    let coursePicker = renderCustomPicker(pickerHost, pickerOptions, initialCourseVal, (val) => {
       syncCustomVisibility(val);
       if (val === "__CUSTOM__") customInput.focus();
     });
     syncCustomVisibility(coursePicker.getValue());
+
+    // 起動直後でお気に入り一覧がまだ未取得だった場合、裏で取得してピッカーを自動更新
+    if (!Array.isArray(state.favoriteSiteIds) || state.favoriteSiteIds.length === 0) {
+      fetchFavoriteSiteIds().then((favIds) => {
+        if (!Array.isArray(favIds) || favIds.length === 0) return;
+        state.favoriteSiteIds = favIds;
+        if (!backdrop.classList.contains("ctm-open")) return;
+        const refreshedSites = getFavoriteSiteList();
+        if (editingTask && editingTask.siteId && !refreshedSites.some((s) => s.id === editingTask.siteId)) {
+          refreshedSites.unshift({ id: editingTask.siteId, title: editingTask.courseTitle || editingTask.siteId });
+        }
+        siteList.length = 0;
+        siteList.push(...refreshedSites);
+        const nextOpts = [
+          ...siteList.map((s) => ({ value: s.id, label: s.title })),
+          { value: "__CUSTOM__", label: "その他（科目名を自由入力）" },
+        ];
+        const prevVal = coursePicker.getValue();
+        const nextInitial = nextOpts.some((o) => o.value === prevVal)
+          ? prevVal
+          : (siteList.length > 0 ? siteList[0].id : "__CUSTOM__");
+        coursePicker = renderCustomPicker(pickerHost, nextOpts, nextInitial, (val) => {
+          syncCustomVisibility(val);
+          if (val === "__CUSTOM__") customInput.focus();
+        });
+        syncCustomVisibility(coursePicker.getValue());
+      }).catch(() => {});
+    }
 
     const duePicker = renderWheelDateTimePicker(duePickerHost, initialDueMs);
 
@@ -3787,6 +3851,8 @@
     pickBtn.onclick = () => {
       const selectedVal = folderPicker.getValue();
       const folder = selectedVal === "__NEW__" ? (customInput.value.trim() || "未分類") : selectedVal;
+      state.lastImportedPdfFolder = folder;
+      delete state.collapsedPdfFolders[folder];
       closeLocalPdfImportModal();
       try {
         window.AndroidTactBridge.pickAndImportLocalPdfs(folder);
