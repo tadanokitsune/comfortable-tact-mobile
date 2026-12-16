@@ -46,6 +46,7 @@
     LAST_SEEN_NEWS: "ctm_last_seen_news_v1",
     IOS_UPDATE_CACHE: "ctm_ios_update_cache_v1",
     MANUAL_TASKS: "ctm_manual_tasks_v1",
+    WEB_PDF_META: "ctm_web_pdf_meta_v1",
   };
 
   // お知らせ一覧（新しい順・最大10件表示）
@@ -53,11 +54,13 @@
     {
       version: "1.3.0",
       date: "2026/12/16",
-      title: "手動課題の追加機能＆端末 PDF の保存資料取り込みに対応しました",
+      title: "手動課題の追加・端末 PDF 取り込み・iOS 資料タブに対応しました",
       items: [
-        "TACT 以外で出された課題を自分の端末だけに手動追加できるようになりました（科目選択・自由入力、課題名、締切日時を設定でき、編集・削除も可能です）。",
+        "TACT 以外で出された課題を自分の端末だけに手動追加できるようになりました（お気に入り講義からの選択・自由入力、課題名、縦スクロール日時ピッカー対応）。",
         "手動追加した課題も、締切リマインド通知・ホーム画面ウィジェット・科目一覧の締切色分けに自動で反映されます。",
-        "「📚資料」タブの「＋ 端末から追加」から、端末内にある PDF ファイルを好きな講義フォルダへ取り込んでオフライン閲覧できるようになりました（Android アプリ版）。",
+        "「📚資料」タブに「＋ 端末から追加」を追加し、端末内の PDF を好きなフォルダへ取り込めるようになりました（iPhone / iPad の Safari 版でも「📚資料」タブと☆保存に対応）。",
+        "アプリ内の選択メニューをすべてライト／ダーク／Liquid Glass に合わせたカスタムピッカーへ統一しました。",
+        "【iPhone / iPad（Safari 版）をご利用の方へ】Safari の仕様上、7 日間以上 TACT を開いて操作しない状態が続くと、手動追加した課題・完了チェック・保存した PDF 資料が自動で消去される場合があります。週 1 回以上開いていれば保持されます。",
       ],
     },
     {
@@ -1230,7 +1233,7 @@
         <button type="button" class="ctm-tab" data-tab="assignment">課題</button>
         <button type="button" class="ctm-tab" data-tab="quiz">小テスト</button>
         <button type="button" class="ctm-tab" data-tab="done">完了済み</button>
-        ${window.AndroidTactBridge ? '<button type="button" class="ctm-tab" data-tab="pdfs">📚資料</button>' : ""}
+        <button type="button" class="ctm-tab" data-tab="pdfs">📚資料</button>
         <button type="button" class="ctm-tab" data-tab="settings">⚙️設定</button>
       </div>
       <div class="ctm-list" id="ctm-list"></div>
@@ -1782,18 +1785,331 @@
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
+  // =========================================================
+  // iOS / ブラウザ版 IndexedDB PDF ストア ＆ Android 共通ブリッジ
+  // =========================================================
+  const WebPdfStore = (function () {
+    const DB_NAME = "ctm_web_pdfs_v1";
+    const STORE_NAME = "pdfs";
+
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error("IndexedDB 非対応"));
+          return;
+        }
+        const req = window.indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error("DB open error"));
+      });
+    }
+
+    async function putBlob(id, blob) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put({ id, blob });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error || new Error("DB put error"));
+      });
+    }
+
+    async function getBlob(id) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(id);
+        req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+        req.onerror = () => reject(req.error || new Error("DB get error"));
+      });
+    }
+
+    async function deleteBlob(id) {
+      try {
+        const db = await openDb();
+        await new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).delete(id);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch (_) {
+      }
+    }
+
+    async function isPdfBlob(blob) {
+      if (!blob || blob.size < 5) return false;
+      try {
+        const buf = await blob.slice(0, 4).arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function loadMeta() {
+      const list = loadJSON(STORAGE_KEYS.WEB_PDF_META, []);
+      return Array.isArray(list) ? list : [];
+    }
+
+    function saveMeta(list) {
+      saveJSON(STORAGE_KEYS.WEB_PDF_META, list);
+    }
+
+    function guessFolderFromUrl(pdfUrl) {
+      const pdfMatch = String(pdfUrl || "").match(/\/access\/content\/(?:group|attachment)\/([^/]+)\//);
+      const pdfSiteId = pdfMatch ? decodeURIComponent(pdfMatch[1]) : "";
+      if (pdfSiteId && state.sites[pdfSiteId]?.title) {
+        return state.sites[pdfSiteId].title;
+      }
+      const pageMatch = location.pathname.match(/\/portal\/site\/([^/?#]+)/);
+      const curSiteId = pageMatch ? decodeURIComponent(pageMatch[1]) : "";
+      if (curSiteId && state.sites[curSiteId]?.title) {
+        return state.sites[curSiteId].title;
+      }
+      return "未分類";
+    }
+
+    return {
+      getListJson() {
+        return JSON.stringify(loadMeta());
+      },
+      openById(id) {
+        // iOS Safari のポップアップブロックを避けるため同期フレーム内で先にタブを確保
+        const popup = window.open("", "_blank");
+        getBlob(id).then((blob) => {
+          if (!blob) {
+            if (popup && !popup.closed) popup.close();
+            window.alert("PDF データが見つかりませんでした（Safari の自動整理で消去された可能性があります）。");
+            return;
+          }
+          const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
+          const blobUrl = URL.createObjectURL(pdfBlob);
+          if (popup && !popup.closed) {
+            popup.location.href = blobUrl;
+          } else {
+            window.location.href = blobUrl;
+          }
+          setTimeout(() => {
+            try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+          }, 5 * 60 * 1000);
+        }).catch(() => {
+          if (popup && !popup.closed) popup.close();
+          window.alert("PDF を開けませんでした。");
+        });
+      },
+      updateFolder(id, newFolder) {
+        const list = loadMeta();
+        const item = list.find((it) => it.id === id);
+        if (!item) return false;
+        item.folderName = (newFolder || "").trim() || "未分類";
+        saveMeta(list);
+        return true;
+      },
+      reorderByIds(idsJson) {
+        const list = loadMeta();
+        if (list.length === 0) return false;
+        try {
+          const ids = JSON.parse(idsJson);
+          if (!Array.isArray(ids)) return false;
+          const map = new Map(list.map((it) => [it.id, it]));
+          const reordered = [];
+          const seen = new Set();
+          ids.forEach((id) => {
+            if (map.has(id) && !seen.has(id)) {
+              reordered.push(map.get(id));
+              seen.add(id);
+            }
+          });
+          list.forEach((it) => {
+            if (!seen.has(it.id)) {
+              reordered.push(it);
+              seen.add(it.id);
+            }
+          });
+          saveMeta(reordered);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+      removeById(id) {
+        const list = loadMeta();
+        const next = list.filter((it) => it.id !== id);
+        if (next.length === list.length) return false;
+        saveMeta(next);
+        deleteBlob(id);
+        return true;
+      },
+      removeByUrl(url) {
+        const list = loadMeta();
+        const target = list.find((it) => it.sourceUrl === url);
+        if (!target) return false;
+        return this.removeById(target.id);
+      },
+      async saveFromUrl(url, fileName) {
+        const list = loadMeta();
+        if (list.some((it) => it.sourceUrl === url)) {
+          window.__CTM_ON_PDF_SAVE_RESULT__ && window.__CTM_ON_PDF_SAVE_RESULT__(url, true);
+          return;
+        }
+        try {
+          const res = await fetch(url, { credentials: "include" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const blob = await res.blob();
+          const valid = await isPdfBlob(blob);
+          if (!valid) {
+            window.alert("PDF ファイルではないため保存できません。");
+            window.__CTM_ON_PDF_SAVE_RESULT__ && window.__CTM_ON_PDF_SAVE_RESULT__(url, false);
+            return;
+          }
+          const id = `webpdf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          await putBlob(id, blob);
+          const safeName = (fileName || "document.pdf").trim() || "document.pdf";
+          const folderName = guessFolderFromUrl(url);
+          const next = loadMeta();
+          next.unshift({
+            id,
+            fileName: safeName,
+            sourceUrl: url,
+            folderName,
+            savedAt: Date.now(),
+            sizeBytes: blob.size,
+          });
+          saveMeta(next);
+          window.__CTM_ON_PDF_SAVE_RESULT__ && window.__CTM_ON_PDF_SAVE_RESULT__(url, true);
+        } catch (_) {
+          window.alert("PDF の取得または保存に失敗しました。");
+          window.__CTM_ON_PDF_SAVE_RESULT__ && window.__CTM_ON_PDF_SAVE_RESULT__(url, false);
+        }
+      },
+      pickAndImportLocal(folderName) {
+        const targetFolder = (folderName || "").trim() || "未分類";
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "application/pdf,.pdf";
+        input.multiple = true;
+        input.style.display = "none";
+        document.body.appendChild(input);
+
+        input.addEventListener("change", async () => {
+          const files = Array.from(input.files || []);
+          input.remove();
+          if (files.length === 0) return;
+
+          let ok = 0;
+          let fail = 0;
+          const meta = loadMeta();
+          for (const file of files) {
+            try {
+              const valid = await isPdfBlob(file);
+              if (!valid) {
+                fail++;
+                continue;
+              }
+              const id = `webpdf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+              await putBlob(id, file);
+              const rawName = (file.name || "document.pdf").trim();
+              const safeName = rawName.toLowerCase().endsWith(".pdf") ? rawName : `${rawName}.pdf`;
+              meta.unshift({
+                id,
+                fileName: safeName,
+                sourceUrl: `local://${id}`,
+                folderName: targetFolder,
+                savedAt: Date.now(),
+                sizeBytes: file.size,
+              });
+              ok++;
+            } catch (_) {
+              fail++;
+            }
+          }
+          if (ok > 0) {
+            saveMeta(meta);
+          }
+          if (window.__CTM_ON_LOCAL_PDF_IMPORTED__) {
+            window.__CTM_ON_LOCAL_PDF_IMPORTED__();
+          }
+          if (ok > 0 && fail === 0) {
+            window.alert(`${ok}件の PDF を「${targetFolder}」に追加しました。`);
+          } else if (ok > 0 && fail > 0) {
+            window.alert(`${ok}件を追加、${fail}件は取り込めませんでした（PDF のみ対応）。`);
+          } else {
+            window.alert("PDF 形式ではないファイルは取り込めません。");
+          }
+        });
+
+        input.click();
+      },
+    };
+  })();
+
+  const PdfStorageBridge = {
+    isNative() {
+      return Boolean(window.AndroidTactBridge && typeof window.AndroidTactBridge.getFavoritePdfs === "function");
+    },
+    getFavoritePdfs() {
+      if (this.isNative()) return window.AndroidTactBridge.getFavoritePdfs();
+      return WebPdfStore.getListJson();
+    },
+    openFavoritePdf(id) {
+      if (this.isNative()) return window.AndroidTactBridge.openFavoritePdf(id);
+      return WebPdfStore.openById(id);
+    },
+    updateFavoritePdfFolder(id, folder) {
+      if (this.isNative()) return window.AndroidTactBridge.updateFavoritePdfFolder(id, folder);
+      return WebPdfStore.updateFolder(id, folder);
+    },
+    reorderFavoritePdfs(idsJson) {
+      if (this.isNative() && typeof window.AndroidTactBridge.reorderFavoritePdfs === "function") {
+        return window.AndroidTactBridge.reorderFavoritePdfs(idsJson);
+      }
+      return WebPdfStore.reorderByIds(idsJson);
+    },
+    removeFavoritePdf(id) {
+      if (this.isNative()) return window.AndroidTactBridge.removeFavoritePdf(id);
+      return WebPdfStore.removeById(id);
+    },
+    removeFavoritePdfByUrl(url) {
+      if (this.isNative()) return window.AndroidTactBridge.removeFavoritePdfByUrl(url);
+      return WebPdfStore.removeByUrl(url);
+    },
+    savePdfFromUrl(url, fileName) {
+      if (this.isNative() && typeof window.AndroidTactBridge.savePdfFromUrl === "function") {
+        return window.AndroidTactBridge.savePdfFromUrl(url, fileName);
+      }
+      return WebPdfStore.saveFromUrl(url, fileName);
+    },
+    pickAndImportLocalPdfs(folderName) {
+      if (this.isNative() && typeof window.AndroidTactBridge.pickAndImportLocalPdfs === "function") {
+        return window.AndroidTactBridge.pickAndImportLocalPdfs(folderName);
+      }
+      return WebPdfStore.pickAndImportLocal(folderName);
+    },
+  };
+
   function renderFavoritePdfs(container) {
     container.innerHTML = "";
-    if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.getFavoritePdfs !== "function") {
-      container.innerHTML = `<div class="ctm-empty">この機能は Android アプリ内で利用できます。</div>`;
-      return;
-    }
 
     let list = [];
     try {
-      list = JSON.parse(window.AndroidTactBridge.getFavoritePdfs() || "[]");
+      list = JSON.parse(PdfStorageBridge.getFavoritePdfs() || "[]");
     } catch (_) {
       list = [];
+    }
+
+    if (!PdfStorageBridge.isNative()) {
+      const iosNotice = document.createElement("div");
+      iosNotice.className = "ctm-drag-hint";
+      iosNotice.textContent = "※Safari 版は 7 日間以上 TACT を開かないと保存資料が自動消去される場合があります。";
+      container.appendChild(iosNotice);
     }
 
     if (!Array.isArray(list) || list.length === 0) {
@@ -1804,22 +2120,20 @@
         ])
       ).sort((a, b) => (a === "未分類" ? 1 : b === "未分類" ? -1 : a.localeCompare(b, "ja")));
 
-      if (typeof window.AndroidTactBridge.pickAndImportLocalPdfs === "function") {
-        const uploadBar = document.createElement("div");
-        uploadBar.className = "ctm-add-task-bar";
-        const uploadBtn = document.createElement("button");
-        uploadBtn.type = "button";
-        uploadBtn.className = "ctm-add-task-btn";
-        uploadBtn.textContent = "＋ 端末から PDF を追加";
-        uploadBtn.addEventListener("click", () => openLocalPdfImportModal(candidateEmpty));
-        uploadBar.appendChild(uploadBtn);
-        container.appendChild(uploadBar);
-      }
+      const uploadBar = document.createElement("div");
+      uploadBar.className = "ctm-add-task-bar";
+      const uploadBtn = document.createElement("button");
+      uploadBtn.type = "button";
+      uploadBtn.className = "ctm-add-task-btn";
+      uploadBtn.textContent = "＋ 端末から PDF を追加";
+      uploadBtn.addEventListener("click", () => openLocalPdfImportModal(candidateEmpty));
+      uploadBar.appendChild(uploadBtn);
+      container.appendChild(uploadBar);
 
       const emptyDiv = document.createElement("div");
       emptyDiv.className = "ctm-empty";
       emptyDiv.innerHTML =
-        "お気に入り保存した PDF 資料はまだありません。<br>PDF ビューア右上の「☆」や上の「＋ 端末から PDF を追加」からオフライン保存できます。";
+        "お気に入り保存した PDF 資料はまだありません。<br>講義資料一覧の「☆」や上の「＋ 端末から PDF を追加」から保存できます。";
       container.appendChild(emptyDiv);
       return;
     }
@@ -1875,14 +2189,12 @@
       const rightGroup = document.createElement("div");
       rightGroup.className = "ctm-bulk-group";
 
-      if (typeof window.AndroidTactBridge.pickAndImportLocalPdfs === "function") {
-        const uploadBtn = document.createElement("button");
-        uploadBtn.type = "button";
-        uploadBtn.className = "ctm-primary-btn ctm-mini-primary-btn";
-        uploadBtn.textContent = "＋ 端末から追加";
-        uploadBtn.addEventListener("click", () => openLocalPdfImportModal(candidateFolders));
-        rightGroup.appendChild(uploadBtn);
-      }
+      const uploadBtn = document.createElement("button");
+      uploadBtn.type = "button";
+      uploadBtn.className = "ctm-primary-btn ctm-mini-primary-btn";
+      uploadBtn.textContent = "＋ 端末から追加";
+      uploadBtn.addEventListener("click", () => openLocalPdfImportModal(candidateFolders));
+      rightGroup.appendChild(uploadBtn);
 
       const enterSelectBtn = document.createElement("button");
       enterSelectBtn.type = "button";
@@ -1947,7 +2259,7 @@
       bulkDelBtn.addEventListener("click", () => {
         selectedIds.forEach((id) => {
           try {
-            window.AndroidTactBridge.removeFavoritePdf(id);
+            PdfStorageBridge.removeFavoritePdf(id);
           } catch (_) {
           }
           delete state.selectedPdfIds[id];
@@ -2007,7 +2319,7 @@
         const destFolder = bulkPicker.getValue();
         selectedIds.forEach((id) => {
           try {
-            window.AndroidTactBridge.updateFavoritePdfFolder(id, destFolder);
+            PdfStorageBridge.updateFavoritePdfFolder(id, destFolder);
           } catch (_) {
           }
         });
@@ -2035,7 +2347,7 @@
         if (!val) return;
         selectedIds.forEach((id) => {
           try {
-            window.AndroidTactBridge.updateFavoritePdfFolder(id, val);
+            PdfStorageBridge.updateFavoritePdfFolder(id, val);
           } catch (_) {
           }
         });
@@ -2061,15 +2373,12 @@
     }
 
     function persistCurrentPdfOrder() {
-      if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.reorderFavoritePdfs !== "function") {
-        return;
-      }
       const domIds = Array.from(container.querySelectorAll("[data-ctm-fav-id]")).map((el) =>
         el.getAttribute("data-ctm-fav-id")
       );
       if (domIds.length > 0) {
         try {
-          window.AndroidTactBridge.reorderFavoritePdfs(JSON.stringify(domIds));
+          PdfStorageBridge.reorderFavoritePdfs(JSON.stringify(domIds));
         } catch (_) {
         }
       }
@@ -2288,7 +2597,7 @@
             return;
           }
           try {
-            window.AndroidTactBridge.openFavoritePdf(item.id);
+            PdfStorageBridge.openFavoritePdf(item.id);
           } catch (_) {
           }
         });
@@ -2318,7 +2627,7 @@
         delBtn.textContent = "削除";
         delBtn.addEventListener("click", () => {
           try {
-            window.AndroidTactBridge.removeFavoritePdf(item.id);
+            PdfStorageBridge.removeFavoritePdf(item.id);
           } catch (_) {
           }
           renderFavoritePdfs(container);
@@ -2357,7 +2666,7 @@
           applySelectBtn.addEventListener("click", () => {
             const destFolder = singlePicker.getValue();
             try {
-              window.AndroidTactBridge.updateFavoritePdfFolder(item.id, destFolder);
+              PdfStorageBridge.updateFavoritePdfFolder(item.id, destFolder);
             } catch (_) {
             }
             delete state.collapsedPdfFolders[destFolder];
@@ -2381,7 +2690,7 @@
             const val = customInput.value.trim();
             if (!val) return;
             try {
-              window.AndroidTactBridge.updateFavoritePdfFolder(item.id, val);
+              PdfStorageBridge.updateFavoritePdfFolder(item.id, val);
             } catch (_) {
             }
             state.editingPdfFolderId = null;
@@ -2924,15 +3233,12 @@
   }
 
   // =========================================================
-  // 講義資料一覧の左端に ☆ / ★ ボタンを配置 (Android アプリ内のみ)
+  // 講義資料一覧の左端に ☆ / ★ ボタンを配置 (Android / iOS 両対応)
   // =========================================================
   function getSavedFavoriteUrlSet() {
     const set = new Set();
-    if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.getFavoritePdfs !== "function") {
-      return set;
-    }
     try {
-      const list = JSON.parse(window.AndroidTactBridge.getFavoritePdfs() || "[]");
+      const list = JSON.parse(PdfStorageBridge.getFavoritePdfs() || "[]");
       if (Array.isArray(list)) {
         list.forEach((it) => {
           if (it && it.sourceUrl) set.add(it.sourceUrl);
@@ -2944,9 +3250,6 @@
   }
 
   function injectResourceStarButtons() {
-    if (!window.AndroidTactBridge || typeof window.AndroidTactBridge.savePdfFromUrl !== "function") {
-      return;
-    }
     const savedUrls = getSavedFavoriteUrlSet();
     const links = document.querySelectorAll('a[href*="/access/content/"]');
 
@@ -2995,7 +3298,7 @@
         if (btn.classList.contains("ctm-star-saved")) {
           // 保存済み → お気に入り解除
           try {
-            window.AndroidTactBridge.removeFavoritePdfByUrl(absUrl);
+            PdfStorageBridge.removeFavoritePdfByUrl(absUrl);
           } catch (_) {
           }
           btn.classList.remove("ctm-star-saved");
@@ -3008,7 +3311,7 @@
         btn.textContent = "⏳";
         const fileName = labelText.endsWith(".pdf") ? labelText : `${labelText}.pdf`;
         try {
-          window.AndroidTactBridge.savePdfFromUrl(absUrl, fileName);
+          PdfStorageBridge.savePdfFromUrl(absUrl, fileName);
         } catch (_) {
           btn.classList.remove("ctm-star-loading");
           btn.textContent = "☆";
@@ -3867,7 +4170,7 @@
       delete state.collapsedPdfFolders[folder];
       closeLocalPdfImportModal();
       try {
-        window.AndroidTactBridge.pickAndImportLocalPdfs(folder);
+        PdfStorageBridge.pickAndImportLocalPdfs(folder);
       } catch (_) {
       }
     };
