@@ -1,0 +1,15 @@
+{
+  "notices": [
+    {
+      "id": "sample-notice-001",
+      "active": false,
+      "level": "info",
+      "platform": "all",
+      "maxVersion": "",
+      "title": "お知らせサンプル（active を true にすると全ユーザーに表示されます）",
+      "body": "緊急メンテナンスやアップデートのお願いなどを、アプリ更新なしでここから配信できます。",
+      "linkText": "",
+      "linkUrl": ""
+    }
+  ]
+}

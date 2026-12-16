@@ -2826,3 +2826,92 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
 #ctm-news-modal.ctm-dark .ctm-news-archive-title {
   color: #f8fafc;
 }
+
+/* =========================================================
+   リモートお知らせバナー（info / warning / danger・全テーマ対応）
+   ========================================================= */
+.ctm-remote-banner {
+  margin-bottom: 10px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid #bfdbfe;
+  background-color: #eff6ff;
+  color: #1e3a8a;
+}
+
+.ctm-remote-banner.ctm-remote-warning {
+  border-color: #fde68a;
+  background-color: #fffbeb;
+  color: #92400e;
+}
+
+.ctm-remote-banner.ctm-remote-danger {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+  color: #991b1b;
+}
+
+.ctm-remote-banner-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ctm-remote-banner-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.ctm-remote-close-btn {
+  flex-shrink: 0;
+  border: none !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 4px !important;
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+.ctm-remote-banner-desc {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.ctm-remote-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d4ed8 !important;
+  text-decoration: underline;
+}
+
+#ctm-sheet.ctm-dark .ctm-remote-banner {
+  background-color: rgba(30, 58, 138, 0.34) !important;
+  border-color: rgba(96, 165, 250, 0.45) !important;
+  color: #dbeafe !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-remote-banner.ctm-remote-warning {
+  background-color: rgba(120, 53, 15, 0.38) !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+  color: #fef3c7 !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-remote-banner.ctm-remote-danger {
+  background-color: rgba(127, 29, 29, 0.42) !important;
+  border-color: rgba(248, 113, 113, 0.48) !important;
+  color: #fee2e2 !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-remote-link {
+  color: #93c5fd !important;
+}

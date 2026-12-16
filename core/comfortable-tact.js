@@ -19,9 +19,11 @@
   // =========================================================
   // 定数・設定
   // =========================================================
-  const SCRIPT_VERSION = "1.3.0";
+  const SCRIPT_VERSION = "1.3.1";
   const GITHUB_LATEST_RELEASE_API =
     "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
+  const REMOTE_NOTICE_URL =
+    "https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/docs/remote-notice.json";
   const IOS_USERSCRIPT_DOWNLOAD_URL =
     "https://github.com/tadanokitsune/comfortable-tact-mobile/releases/latest/download/comfortable-tact.user.js";
   const IOS_USERSCRIPT_RAW_URL =
@@ -35,10 +37,20 @@
     IOS_UPDATE_CACHE: "ctm_ios_update_cache_v1",
     MANUAL_TASKS: "ctm_manual_tasks_v1",
     WEB_PDF_META: "ctm_web_pdf_meta_v1",
+    REMOTE_NOTICE_CACHE: "ctm_remote_notice_cache_v1",
+    DISMISSED_NOTICES: "ctm_dismissed_notices_v1",
   };
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.3.1",
+      date: "2026/12/16",
+      title: "リモートお知らせ機能を追加しました",
+      items: [
+        "アプリのアップデートを待たずに重要なお知らせ（障害情報や更新のお願い等）をお届けできるリモートお知らせ機能を搭載しました。",
+      ],
+    },
     {
       version: "1.3.0",
       date: "2026/12/16",
@@ -173,6 +185,8 @@
     updateInfo: null,  // { hasUpdate, currentVersion, latestVersion, downloadUrl, releaseNotes, errorMessage }
     updateCheckedOnce: false,
     updateStatusText: "",
+    remoteNotices: [], // GitHub から取得した有効なリモートお知らせ一覧
+    dismissedNoticeIds: loadJSON(STORAGE_KEYS.DISMISSED_NOTICES, {}),
     selectedPdfFolder: "__ALL__",
     collapsedPdfFolders: {}, // { [folderName]: true }
     editingPdfFolderId: null,
@@ -523,6 +537,114 @@
         }
       }
     }
+  }
+
+  // =========================================================
+  // リモートお知らせ機能（GitHub の docs/remote-notice.json を 3 時間キャッシュ付きで取得）
+  // =========================================================
+  function getEffectiveCurrentVersion() {
+    if (window.AndroidTactBridge && typeof window.AndroidTactBridge.getAppVersion === "function") {
+      try {
+        const v = window.AndroidTactBridge.getAppVersion();
+        if (v) return String(v).trim();
+      } catch (_) {
+      }
+    }
+    return SCRIPT_VERSION;
+  }
+
+  function filterActiveRemoteNotices(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const currentPlatform = window.AndroidTactBridge ? "android" : "ios";
+    const currentVer = getEffectiveCurrentVersion();
+    return rawList.filter((n) => {
+      if (!n || n.active !== true || !n.id || !n.title) return false;
+      const plat = String(n.platform || "all").toLowerCase();
+      if (plat !== "all" && plat !== currentPlatform) return false;
+      if (n.maxVersion && compareSemver(currentVer, String(n.maxVersion)) > 0) return false;
+      return true;
+    });
+  }
+
+  async function fetchRemoteNotices(force = false) {
+    const now = Date.now();
+    if (!force) {
+      const cached = loadJSON(STORAGE_KEYS.REMOTE_NOTICE_CACHE, null);
+      if (cached && cached.fetchedAt && now - cached.fetchedAt < 3 * 60 * 60 * 1000 && Array.isArray(cached.notices)) {
+        state.remoteNotices = filterActiveRemoteNotices(cached.notices);
+        if (state.isOpen) renderTaskList();
+        return;
+      }
+    }
+    try {
+      const res = await fetch(`${REMOTE_NOTICE_URL}?t=${Math.floor(now / 60000)}`, {
+        method: "GET",
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const raw = Array.isArray(data?.notices) ? data.notices : [];
+      saveJSON(STORAGE_KEYS.REMOTE_NOTICE_CACHE, { fetchedAt: now, notices: raw });
+      state.remoteNotices = filterActiveRemoteNotices(raw);
+      if (state.isOpen) renderTaskList();
+    } catch (_) {
+      // オフライン・通信エラー時は静かに無視
+    }
+  }
+
+  function createRemoteNoticeBanners() {
+    const active = (state.remoteNotices || []).filter((n) => !state.dismissedNoticeIds[n.id]);
+    if (active.length === 0) return null;
+
+    const frag = document.createDocumentFragment();
+    active.forEach((notice) => {
+      const level = ["info", "warning", "danger"].includes(notice.level) ? notice.level : "info";
+      const box = document.createElement("div");
+      box.className = `ctm-remote-banner ctm-remote-${level}`;
+
+      const head = document.createElement("div");
+      head.className = "ctm-remote-banner-head";
+      const title = document.createElement("p");
+      title.className = "ctm-remote-banner-title";
+      const icon = level === "danger" ? "🚨" : level === "warning" ? "⚠️" : "📡";
+      title.textContent = `${icon} ${notice.title}`;
+      head.appendChild(title);
+
+      if (notice.dismissible !== false) {
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "ctm-remote-close-btn";
+        closeBtn.setAttribute("aria-label", "このお知らせを閉じる");
+        closeBtn.textContent = "×";
+        closeBtn.addEventListener("click", () => {
+          state.dismissedNoticeIds[notice.id] = true;
+          saveJSON(STORAGE_KEYS.DISMISSED_NOTICES, state.dismissedNoticeIds);
+          renderTaskList();
+        });
+        head.appendChild(closeBtn);
+      }
+      box.appendChild(head);
+
+      if (notice.body) {
+        const body = document.createElement("p");
+        body.className = "ctm-remote-banner-desc";
+        body.textContent = notice.body;
+        box.appendChild(body);
+      }
+
+      if (notice.linkUrl && /^https?:\/\//i.test(notice.linkUrl)) {
+        const link = document.createElement("a");
+        link.className = "ctm-remote-link";
+        link.href = notice.linkUrl;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = notice.linkText || "詳細を見る →";
+        box.appendChild(link);
+      }
+
+      frag.appendChild(box);
+    });
+    return frag;
   }
 
   function createUpdateBannerIfNeeded() {
@@ -1609,6 +1731,10 @@
     });
 
     listEl.innerHTML = "";
+    const topRemoteBanners = createRemoteNoticeBanners();
+    if (topRemoteBanners) {
+      listEl.appendChild(topRemoteBanners);
+    }
     const topUpdateBanner = createUpdateBannerIfNeeded();
     if (topUpdateBanner) {
       listEl.appendChild(topUpdateBanner);
@@ -2714,7 +2840,11 @@
   function renderNotifySettings(container) {
     container.innerHTML = "";
 
-    // 0. 通知権限がオフなら再許可バナー、新バージョンがあれば更新バナーを最上部に表示
+    // 0. リモートお知らせ・更新バナー・通知権限バナーを最上部に表示
+    const remoteBanners = createRemoteNoticeBanners();
+    if (remoteBanners) {
+      container.appendChild(remoteBanners);
+    }
     const updateBanner = createUpdateBannerIfNeeded();
     if (updateBanner) {
       container.appendChild(updateBanner);
@@ -4389,6 +4519,11 @@
     observeCourseDrawer();
     loadAllData(false);
     maybeShowNewsAfterUpdate();
+
+    // リモートお知らせを静かにチェック（Android / iOS 両対応）
+    setTimeout(() => {
+      fetchRemoteNotices(false);
+    }, 1800);
 
     // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック（実験版 -exp は除く）
     if (
