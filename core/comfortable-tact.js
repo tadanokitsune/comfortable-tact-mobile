@@ -19,7 +19,7 @@
   // =========================================================
   // 定数・設定
   // =========================================================
-  const SCRIPT_VERSION = "1.2.2";
+  const SCRIPT_VERSION = "1.3.0";
   const GITHUB_LATEST_RELEASE_API =
     "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
   const IOS_USERSCRIPT_DOWNLOAD_URL =
@@ -33,10 +33,21 @@
     SETTINGS: "ctm_settings_v1",
     LAST_SEEN_NEWS: "ctm_last_seen_news_v1",
     IOS_UPDATE_CACHE: "ctm_ios_update_cache_v1",
+    MANUAL_TASKS: "ctm_manual_tasks_v1",
   };
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.3.0",
+      date: "2026/12/16",
+      title: "手動課題の追加機能＆端末 PDF の保存資料取り込みに対応しました",
+      items: [
+        "TACT 以外で出された課題を自分の端末だけに手動追加できるようになりました（科目選択・自由入力、課題名、締切日時を設定でき、編集・削除も可能です）。",
+        "手動追加した課題も、締切リマインド通知・ホーム画面ウィジェット・科目一覧の締切色分けに自動で反映されます。",
+        "「📚資料」タブの「＋ 端末から追加」から、端末内にある PDF ファイルを好きな講義フォルダへ取り込んでオフライン閲覧できるようになりました（Android アプリ版）。",
+      ],
+    },
     {
       version: "1.2.2",
       date: "2026/12/13",
@@ -291,7 +302,9 @@
         el.id === "ctm-news-backdrop" ||
         el.id === "ctm-glass-backdrop" ||
         el.id === "ctm-ios-update-backdrop" ||
-        el.closest("#ctm-fab, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop") ||
+        el.id === "ctm-manual-task-backdrop" ||
+        el.id === "ctm-local-pdf-backdrop" ||
+        el.closest("#ctm-fab, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop") ||
         el.classList.contains("ctm-course-highlighted") ||
         el.classList.contains("ctm-course-badge") ||
         el.classList.contains("ctm-star-btn") ||
@@ -399,6 +412,16 @@
       iosUpdateModal.classList.toggle("ctm-glass", isGlass);
       iosUpdateModal.classList.toggle("ctm-dark", isDark);
     }
+    const manualTaskModal = document.getElementById("ctm-manual-task-modal");
+    if (manualTaskModal) {
+      manualTaskModal.classList.toggle("ctm-glass", isGlass);
+      manualTaskModal.classList.toggle("ctm-dark", isDark);
+    }
+    const localPdfModal = document.getElementById("ctm-local-pdf-modal");
+    if (localPdfModal) {
+      localPdfModal.classList.toggle("ctm-glass", isGlass);
+      localPdfModal.classList.toggle("ctm-dark", isDark);
+    }
     updateTabLens();
   }
 
@@ -439,7 +462,7 @@
     if (window.AndroidTactBridge) return;
     const now = Date.now();
     if (silent) {
-      const cached = readStorage(STORAGE_KEYS.IOS_UPDATE_CACHE, null);
+      const cached = loadJSON(STORAGE_KEYS.IOS_UPDATE_CACHE, null);
       if (cached && cached.checkedAt && now - cached.checkedAt < 6 * 60 * 60 * 1000) {
         if (cached.latestVersion && compareSemver(cached.latestVersion, SCRIPT_VERSION) > 0) {
           state.updateInfo = {
@@ -466,7 +489,7 @@
       const latestVer = String(data.tag_name || "").replace(/^v/i, "").trim();
       if (!latestVer) throw new Error("tag_name empty");
 
-      writeStorage(STORAGE_KEYS.IOS_UPDATE_CACHE, {
+      saveJSON(STORAGE_KEYS.IOS_UPDATE_CACHE, {
         checkedAt: now,
         latestVersion: latestVer,
       });
@@ -892,6 +915,7 @@
     // まずログイン状態を確認（未ログイン画面では取得もキャッシュ保存もしない）
     const userId = await fetchCurrentUserId();
     if (!userId) {
+      state.tasks = mergeAndSortTasks([], []);
       setStatusMessage("TACT にログインすると課題・小テストが自動で読み込まれます。");
       applyAllUI();
       return;
@@ -962,9 +986,39 @@
     }
   }
 
+  function loadManualTasks() {
+    const raw = loadJSON(STORAGE_KEYS.MANUAL_TASKS, []);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((t) => t && typeof t.id === "string" && typeof t.title === "string" && Number.isFinite(Number(t.dueMs)))
+      .map((t) => ({
+        id: t.id,
+        type: "assignment",
+        isManual: true,
+        siteId: String(t.siteId || ""),
+        courseTitle: String(t.courseTitle || "その他"),
+        title: String(t.title),
+        dueMs: Number(t.dueMs),
+        url: t.siteId ? `/portal/site/${encodeURIComponent(t.siteId)}` : "",
+        autoSubmitted: false,
+      }));
+  }
+
+  function saveManualTasks(list) {
+    saveJSON(STORAGE_KEYS.MANUAL_TASKS, list);
+  }
+
+  function refreshTasksWithManual() {
+    const serverOnly = state.tasks.filter((t) => !t.isManual);
+    const asgns = serverOnly.filter((t) => t.type !== "quiz");
+    const quizzes = serverOnly.filter((t) => t.type === "quiz");
+    state.tasks = mergeAndSortTasks(asgns, quizzes);
+    applyAllUI();
+  }
+
   function mergeAndSortTasks(assignments, quizzes) {
     const map = new Map();
-    [...assignments, ...quizzes].forEach((t) => {
+    [...assignments, ...quizzes, ...loadManualTasks()].forEach((t) => {
       map.set(t.id, t);
     });
     return Array.from(map.values()).sort((a, b) => a.dueMs - b.dueMs);
@@ -979,6 +1033,7 @@
 
     state.tasks.forEach((task) => {
       if (isTaskDone(task)) return;
+      if (!task.siteId) return;
       const level = getUrgencyLevel(task.dueMs, now);
       if (level === "none") return;
 
@@ -1336,8 +1391,14 @@
     const glassOpen = Boolean(
       document.getElementById("ctm-glass-backdrop")?.classList.contains("ctm-open")
     );
+    const manualOpen = Boolean(
+      document.getElementById("ctm-manual-task-backdrop")?.classList.contains("ctm-open")
+    );
+    const localPdfOpen = Boolean(
+      document.getElementById("ctm-local-pdf-backdrop")?.classList.contains("ctm-open")
+    );
     try {
-      window.AndroidTactBridge.setOverlayOpen(Boolean(state.isOpen || newsOpen || glassOpen));
+      window.AndroidTactBridge.setOverlayOpen(Boolean(state.isOpen || newsOpen || glassOpen || manualOpen || localPdfOpen));
     } catch (_) {
     }
   }
@@ -1493,6 +1554,19 @@
       listEl.appendChild(topPermBanner);
     }
 
+    // 「すべて」「課題」タブでは TACT 外課題の手動追加ボタンを上部に表示
+    if (state.activeTab === "all" || state.activeTab === "assignment") {
+      const addBar = document.createElement("div");
+      addBar.className = "ctm-add-task-bar";
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "ctm-add-task-btn";
+      addBtn.textContent = "＋ 課題を手動追加（この端末のみ）";
+      addBtn.addEventListener("click", () => openManualTaskModal(null));
+      addBar.appendChild(addBtn);
+      listEl.appendChild(addBar);
+    }
+
     if (filtered.length === 0) {
       const empty = document.createElement("div");
       empty.className = "ctm-empty";
@@ -1538,6 +1612,13 @@
       typePill.textContent = task.type === "quiz" ? "小テスト" : "課題";
       meta.appendChild(typePill);
 
+      if (task.isManual) {
+        const manualPill = document.createElement("span");
+        manualPill.className = "ctm-type-pill ctm-type-manual";
+        manualPill.textContent = "手動";
+        meta.appendChild(manualPill);
+      }
+
       if (task.autoSubmitted) {
         const subPill = document.createElement("span");
         subPill.className = "ctm-type-pill ctm-type-submitted";
@@ -1552,10 +1633,14 @@
 
       const titleLink = document.createElement("a");
       titleLink.className = "ctm-task-title";
-      titleLink.href = task.url;
+      titleLink.href = task.url || "#";
       titleLink.textContent = task.title;
       titleLink.addEventListener("click", async (e) => {
         e.preventDefault();
+        if (task.isManual && !task.siteId) {
+          openManualTaskModal(task);
+          return;
+        }
         toggleSheet(false);
         const destUrl = await resolveToolUrl(task.siteId, task.type, task.url);
         location.href = destUrl;
@@ -1580,6 +1665,36 @@
       body.appendChild(meta);
       body.appendChild(titleLink);
       body.appendChild(dueRow);
+
+      if (task.isManual) {
+        const manualActions = document.createElement("div");
+        manualActions.className = "ctm-manual-actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "ctm-icon-btn ctm-mini-btn";
+        editBtn.textContent = "✏️ 編集";
+        editBtn.addEventListener("click", () => openManualTaskModal(task));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "ctm-icon-btn ctm-mini-btn ctm-danger-text";
+        delBtn.textContent = "削除";
+        delBtn.addEventListener("click", () => {
+          if (!window.confirm(`手動課題「${task.title}」を削除しますか？`)) return;
+          const next = loadManualTasks().filter((t) => t.id !== task.id);
+          saveManualTasks(next);
+          if (state.doneMap[task.id] !== undefined) {
+            delete state.doneMap[task.id];
+            saveJSON(STORAGE_KEYS.DONE, state.doneMap);
+          }
+          refreshTasksWithManual();
+        });
+
+        manualActions.appendChild(editBtn);
+        manualActions.appendChild(delBtn);
+        body.appendChild(manualActions);
+      }
 
       card.appendChild(check);
       card.appendChild(body);
@@ -1609,7 +1724,30 @@
     }
 
     if (!Array.isArray(list) || list.length === 0) {
-      container.innerHTML = `<div class="ctm-empty">お気に入り保存した PDF 資料はまだありません。<br>PDF ビューア右上の「☆」を押すと、講義ごとのフォルダへ自動保存されます。</div>`;
+      const candidateEmpty = Array.from(
+        new Set([
+          ...Object.values(state.sites).map((s) => s.title).filter(Boolean),
+          "未分類",
+        ])
+      ).sort((a, b) => (a === "未分類" ? 1 : b === "未分類" ? -1 : a.localeCompare(b, "ja")));
+
+      if (typeof window.AndroidTactBridge.pickAndImportLocalPdfs === "function") {
+        const uploadBar = document.createElement("div");
+        uploadBar.className = "ctm-add-task-bar";
+        const uploadBtn = document.createElement("button");
+        uploadBtn.type = "button";
+        uploadBtn.className = "ctm-add-task-btn";
+        uploadBtn.textContent = "＋ 端末から PDF を追加";
+        uploadBtn.addEventListener("click", () => openLocalPdfImportModal(candidateEmpty));
+        uploadBar.appendChild(uploadBtn);
+        container.appendChild(uploadBar);
+      }
+
+      const emptyDiv = document.createElement("div");
+      emptyDiv.className = "ctm-empty";
+      emptyDiv.innerHTML =
+        "お気に入り保存した PDF 資料はまだありません。<br>PDF ビューア右上の「☆」や上の「＋ 端末から PDF を追加」からオフライン保存できます。";
+      container.appendChild(emptyDiv);
       return;
     }
 
@@ -1661,6 +1799,18 @@
       left.className = "ctm-settings-desc";
       left.textContent = `表示中: ${visibleItems.length}件`;
 
+      const rightGroup = document.createElement("div");
+      rightGroup.className = "ctm-bulk-group";
+
+      if (typeof window.AndroidTactBridge.pickAndImportLocalPdfs === "function") {
+        const uploadBtn = document.createElement("button");
+        uploadBtn.type = "button";
+        uploadBtn.className = "ctm-primary-btn ctm-mini-primary-btn";
+        uploadBtn.textContent = "＋ 端末から追加";
+        uploadBtn.addEventListener("click", () => openLocalPdfImportModal(candidateFolders));
+        rightGroup.appendChild(uploadBtn);
+      }
+
       const enterSelectBtn = document.createElement("button");
       enterSelectBtn.type = "button";
       enterSelectBtn.className = "ctm-icon-btn";
@@ -1671,9 +1821,10 @@
         state.bulkMoveOpen = false;
         renderFavoritePdfs(container);
       });
+      rightGroup.appendChild(enterSelectBtn);
 
       bulkBar.appendChild(left);
-      bulkBar.appendChild(enterSelectBtn);
+      bulkBar.appendChild(rightGroup);
     } else {
       const leftGroup = document.createElement("div");
       leftGroup.className = "ctm-bulk-group";
@@ -2814,9 +2965,11 @@
         node.id === "ctm-news-backdrop" ||
         node.id === "ctm-glass-backdrop" ||
         node.id === "ctm-ios-update-backdrop" ||
+        node.id === "ctm-manual-task-backdrop" ||
+        node.id === "ctm-local-pdf-backdrop" ||
         node.classList?.contains("ctm-course-badge") ||
         node.classList?.contains("ctm-star-btn") ||
-        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop")
+        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop")
       );
     };
     const observer = new MutationObserver((mutations) => {
@@ -2862,6 +3015,13 @@
         btn.textContent = "☆";
       }
     });
+    if (state.isOpen && state.activeTab === "pdfs") {
+      renderTaskList();
+    }
+  };
+
+  // ネイティブ側から端末 PDF 取り込み完了を受け取るコールバック
+  window.__CTM_ON_LOCAL_PDF_IMPORTED__ = function () {
     if (state.isOpen && state.activeTab === "pdfs") {
       renderTaskList();
     }
@@ -3069,6 +3229,257 @@
   function closeIosUpdateGuideModal() {
     const backdrop = document.getElementById("ctm-ios-update-backdrop");
     if (backdrop) backdrop.classList.remove("ctm-open");
+  }
+
+  // =========================================================
+  // TACT 外課題の手動追加・編集モーダル（この端末のみ保存）
+  // =========================================================
+  function toDatetimeLocalValue(ms) {
+    const d = new Date(ms);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function openManualTaskModal(editingTask) {
+    let backdrop = document.getElementById("ctm-manual-task-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "ctm-manual-task-backdrop";
+      backdrop.innerHTML = `
+        <div id="ctm-manual-task-modal" role="dialog" aria-label="課題を手動追加">
+          <div class="ctm-glass-modal-head">
+            <h3 class="ctm-glass-modal-title" id="ctm-manual-modal-title">📝 課題を手動追加</h3>
+            <button type="button" class="ctm-icon-btn" id="ctm-manual-close-btn">閉じる</button>
+          </div>
+          <div class="ctm-glass-modal-body">
+            <p class="ctm-glass-desc">TACT 以外で出された課題をこの端末だけに登録できます。通知やウィジェット、科目一覧の色分けにも自動で反映されます。</p>
+            <div class="ctm-form-field">
+              <label class="ctm-form-label" for="ctm-manual-course-select">科目</label>
+              <select class="ctm-select ctm-form-control" id="ctm-manual-course-select"></select>
+              <input type="text" class="ctm-input ctm-form-control" id="ctm-manual-course-custom" placeholder="科目名を入力（例: 英語ゼミ / 実験レポート）" style="display:none;margin-top:6px;" />
+            </div>
+            <div class="ctm-form-field">
+              <label class="ctm-form-label" for="ctm-manual-title-input">課題名（必須）</label>
+              <input type="text" class="ctm-input ctm-form-control" id="ctm-manual-title-input" placeholder="例: 演習プリント 第5回" />
+            </div>
+            <div class="ctm-form-field">
+              <label class="ctm-form-label" for="ctm-manual-due-input">締切日時（必須）</label>
+              <input type="datetime-local" class="ctm-input ctm-form-control" id="ctm-manual-due-input" />
+            </div>
+            <div class="ctm-form-actions">
+              <button type="button" class="ctm-icon-btn" id="ctm-manual-cancel-btn">キャンセル</button>
+              <button type="button" class="ctm-primary-btn" id="ctm-manual-save-btn">保存する</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeManualTaskModal();
+      });
+      backdrop.querySelector("#ctm-manual-close-btn").addEventListener("click", closeManualTaskModal);
+      backdrop.querySelector("#ctm-manual-cancel-btn").addEventListener("click", closeManualTaskModal);
+    }
+
+    const modalTitle = backdrop.querySelector("#ctm-manual-modal-title");
+    const courseSelect = backdrop.querySelector("#ctm-manual-course-select");
+    const customInput = backdrop.querySelector("#ctm-manual-course-custom");
+    const titleInput = backdrop.querySelector("#ctm-manual-title-input");
+    const dueInput = backdrop.querySelector("#ctm-manual-due-input");
+    const saveBtn = backdrop.querySelector("#ctm-manual-save-btn");
+
+    modalTitle.textContent = editingTask ? "✏️ 手動課題を編集" : "📝 課題を手動追加";
+
+    // 科目プルダウンを最新化
+    courseSelect.innerHTML = "";
+    const siteList = Object.entries(state.sites || {})
+      .map(([id, s]) => ({ id, title: (s && s.title) || id }))
+      .sort((a, b) => a.title.localeCompare(b.title, "ja"));
+
+    siteList.forEach((s) => {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = s.title;
+      courseSelect.appendChild(opt);
+    });
+    const customOpt = document.createElement("option");
+    customOpt.value = "__CUSTOM__";
+    customOpt.textContent = "その他（科目名を自由入力）";
+    courseSelect.appendChild(customOpt);
+
+    const syncCustomVisibility = () => {
+      customInput.style.display = courseSelect.value === "__CUSTOM__" ? "block" : "none";
+    };
+    courseSelect.onchange = syncCustomVisibility;
+
+    if (editingTask) {
+      if (editingTask.siteId && siteList.some((s) => s.id === editingTask.siteId)) {
+        courseSelect.value = editingTask.siteId;
+        customInput.value = "";
+      } else {
+        courseSelect.value = "__CUSTOM__";
+        customInput.value = editingTask.courseTitle || "";
+      }
+      titleInput.value = editingTask.title || "";
+      dueInput.value = toDatetimeLocalValue(editingTask.dueMs);
+    } else {
+      courseSelect.value = siteList.length > 0 ? siteList[0].id : "__CUSTOM__";
+      customInput.value = "";
+      titleInput.value = "";
+      // 初期値: 翌日の 23:59
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      d.setHours(23, 59, 0, 0);
+      dueInput.value = toDatetimeLocalValue(d.getTime());
+    }
+    syncCustomVisibility();
+
+    saveBtn.onclick = () => {
+      const title = titleInput.value.trim();
+      if (!title) {
+        window.alert("課題名を入力してください。");
+        titleInput.focus();
+        return;
+      }
+      const dueRaw = dueInput.value;
+      const dueMs = dueRaw ? new Date(dueRaw).getTime() : NaN;
+      if (!Number.isFinite(dueMs)) {
+        window.alert("締切日時を正しく選択してください。");
+        dueInput.focus();
+        return;
+      }
+
+      let siteId = "";
+      let courseTitle = "";
+      if (courseSelect.value === "__CUSTOM__") {
+        courseTitle = customInput.value.trim() || "その他";
+      } else {
+        siteId = courseSelect.value;
+        const found = siteList.find((s) => s.id === siteId);
+        courseTitle = found ? found.title : siteId;
+      }
+
+      const list = loadManualTasks();
+      if (editingTask) {
+        const idx = list.findIndex((t) => t.id === editingTask.id);
+        const updated = {
+          id: editingTask.id,
+          type: "assignment",
+          isManual: true,
+          siteId,
+          courseTitle,
+          title,
+          dueMs,
+        };
+        if (idx >= 0) list[idx] = updated;
+        else list.push(updated);
+      } else {
+        list.push({
+          id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          type: "assignment",
+          isManual: true,
+          siteId,
+          courseTitle,
+          title,
+          dueMs,
+        });
+      }
+      saveManualTasks(list);
+      closeManualTaskModal();
+      refreshTasksWithManual();
+    };
+
+    backdrop.classList.add("ctm-open");
+    applyTheme();
+    syncNativeOverlayState();
+  }
+
+  function closeManualTaskModal() {
+    const backdrop = document.getElementById("ctm-manual-task-backdrop");
+    if (backdrop) backdrop.classList.remove("ctm-open");
+    syncNativeOverlayState();
+  }
+
+  // =========================================================
+  // 端末 PDF を保存資料へ取り込むフォルダ選択モーダル（Android 専用）
+  // =========================================================
+  function openLocalPdfImportModal(candidateFolders) {
+    let backdrop = document.getElementById("ctm-local-pdf-backdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "ctm-local-pdf-backdrop";
+      backdrop.innerHTML = `
+        <div id="ctm-local-pdf-modal" role="dialog" aria-label="端末から PDF を追加">
+          <div class="ctm-glass-modal-head">
+            <h3 class="ctm-glass-modal-title">📂 端末から PDF を追加</h3>
+            <button type="button" class="ctm-icon-btn" id="ctm-local-pdf-close-btn">閉じる</button>
+          </div>
+          <div class="ctm-glass-modal-body">
+            <p class="ctm-glass-desc">保存先のフォルダを選んでから、端末内の PDF ファイルを選択します（複数選択にも対応しています）。</p>
+            <div class="ctm-form-field">
+              <label class="ctm-form-label" for="ctm-local-pdf-folder-select">保存先フォルダ</label>
+              <select class="ctm-select ctm-form-control" id="ctm-local-pdf-folder-select"></select>
+              <input type="text" class="ctm-input ctm-form-control" id="ctm-local-pdf-folder-custom" placeholder="新しいフォルダ名を入力" style="display:none;margin-top:6px;" />
+            </div>
+            <div class="ctm-form-actions">
+              <button type="button" class="ctm-icon-btn" id="ctm-local-pdf-cancel-btn">キャンセル</button>
+              <button type="button" class="ctm-primary-btn" id="ctm-local-pdf-pick-btn">端末から PDF を選ぶ</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeLocalPdfImportModal();
+      });
+      backdrop.querySelector("#ctm-local-pdf-close-btn").addEventListener("click", closeLocalPdfImportModal);
+      backdrop.querySelector("#ctm-local-pdf-cancel-btn").addEventListener("click", closeLocalPdfImportModal);
+    }
+
+    const select = backdrop.querySelector("#ctm-local-pdf-folder-select");
+    const customInput = backdrop.querySelector("#ctm-local-pdf-folder-custom");
+    const pickBtn = backdrop.querySelector("#ctm-local-pdf-pick-btn");
+
+    select.innerHTML = "";
+    const folders = Array.isArray(candidateFolders) && candidateFolders.length > 0 ? candidateFolders : ["未分類"];
+    folders.forEach((f) => {
+      const opt = document.createElement("option");
+      opt.value = f;
+      opt.textContent = f;
+      select.appendChild(opt);
+    });
+    const newOpt = document.createElement("option");
+    newOpt.value = "__NEW__";
+    newOpt.textContent = "＋ 新しいフォルダを作成...";
+    select.appendChild(newOpt);
+
+    customInput.value = "";
+    const syncVis = () => {
+      customInput.style.display = select.value === "__NEW__" ? "block" : "none";
+    };
+    select.onchange = syncVis;
+    syncVis();
+
+    pickBtn.onclick = () => {
+      const folder = select.value === "__NEW__" ? (customInput.value.trim() || "未分類") : select.value;
+      closeLocalPdfImportModal();
+      try {
+        window.AndroidTactBridge.pickAndImportLocalPdfs(folder);
+      } catch (_) {
+      }
+    };
+
+    backdrop.classList.add("ctm-open");
+    applyTheme();
+    syncNativeOverlayState();
+  }
+
+  function closeLocalPdfImportModal() {
+    const backdrop = document.getElementById("ctm-local-pdf-backdrop");
+    if (backdrop) backdrop.classList.remove("ctm-open");
+    syncNativeOverlayState();
   }
 
   // =========================================================

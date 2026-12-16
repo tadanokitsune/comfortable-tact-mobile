@@ -2186,3 +2186,192 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   background-image: none !important;
   border-color: #374151 !important;
 }
+
+/* =========================================================
+   手動課題追加・端末 PDF 追加 UI ＆ モーダル
+   ========================================================= */
+.ctm-add-task-bar {
+  margin-bottom: 10px;
+}
+
+.ctm-add-task-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(37, 99, 235, 0.45);
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.ctm-add-task-btn:active {
+  transform: scale(0.985);
+}
+
+#ctm-sheet.ctm-dark .ctm-add-task-btn {
+  background: rgba(59, 130, 246, 0.16) !important;
+  border-color: rgba(96, 165, 250, 0.55) !important;
+  color: #bfdbfe !important;
+}
+
+#ctm-sheet.ctm-glass .ctm-add-task-btn {
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+#ctm-sheet.ctm-glass.ctm-dark .ctm-add-task-btn {
+  background: rgba(30, 58, 138, 0.34) !important;
+  border-color: rgba(147, 197, 253, 0.38) !important;
+  color: #e0f2fe !important;
+}
+
+.ctm-type-pill.ctm-type-manual {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+#ctm-sheet.ctm-dark .ctm-type-pill.ctm-type-manual {
+  background: rgba(139, 92, 246, 0.28) !important;
+  color: #ddd6fe !important;
+}
+
+.ctm-manual-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ctm-mini-btn {
+  padding: 4px 10px !important;
+  font-size: 11px !important;
+}
+
+.ctm-mini-primary-btn {
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+}
+
+.ctm-danger-text {
+  color: #dc2626 !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-danger-text {
+  color: #fca5a5 !important;
+}
+
+#ctm-manual-task-backdrop,
+#ctm-local-pdf-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483645;
+  background: rgba(15, 23, 42, 0.48);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+#ctm-manual-task-backdrop.ctm-open,
+#ctm-local-pdf-backdrop.ctm-open {
+  display: flex;
+}
+
+#ctm-manual-task-modal,
+#ctm-local-pdf-modal {
+  width: 100%;
+  max-width: 440px;
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+#ctm-manual-task-modal.ctm-dark,
+#ctm-local-pdf-modal.ctm-dark {
+  background: #181d27;
+  color: #f3f4f6;
+  border-color: #2d3748;
+}
+
+#ctm-manual-task-modal.ctm-glass,
+#ctm-local-pdf-modal.ctm-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.80), rgba(241, 245, 249, 0.70));
+  -webkit-backdrop-filter: blur(28px) saturate(195%);
+  backdrop-filter: blur(28px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+}
+
+#ctm-manual-task-modal.ctm-glass.ctm-dark,
+#ctm-local-pdf-modal.ctm-glass.ctm-dark {
+  background: linear-gradient(180deg, rgba(24, 30, 44, 0.82), rgba(15, 23, 42, 0.76));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.ctm-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ctm-form-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #374151;
+}
+
+.ctm-form-control {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px !important;
+  border-radius: 10px !important;
+  border: 1px solid #d1d5db !important;
+  background: #ffffff !important;
+  color: #111827 !important;
+  font-size: 14px !important;
+}
+
+.ctm-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-glass-modal-title,
+#ctm-manual-task-modal.ctm-dark .ctm-form-label,
+#ctm-manual-task-modal.ctm-dark .ctm-icon-btn,
+#ctm-local-pdf-modal.ctm-dark .ctm-glass-modal-title,
+#ctm-local-pdf-modal.ctm-dark .ctm-form-label,
+#ctm-local-pdf-modal.ctm-dark .ctm-icon-btn {
+  color: #f8fafc !important;
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-glass-desc,
+#ctm-local-pdf-modal.ctm-dark .ctm-glass-desc {
+  color: #cbd5e1 !important;
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-form-control,
+#ctm-local-pdf-modal.ctm-dark .ctm-form-control {
+  background: #1f2937 !important;
+  color: #f8fafc !important;
+  border-color: #374151 !important;
+  color-scheme: dark;
+}
+
+#ctm-manual-task-modal.ctm-dark:not(.ctm-glass) .ctm-icon-btn,
+#ctm-local-pdf-modal.ctm-dark:not(.ctm-glass) .ctm-icon-btn {
+  background-color: #1f2937 !important;
+  background-image: none !important;
+  border-color: #374151 !important;
+}

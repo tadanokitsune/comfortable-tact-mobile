@@ -115,11 +115,12 @@ class BackgroundSyncWorker(
             // 既知の課題 ID セットを保存（初回は新着通知を鳴らさない）
             prefs.edit().putStringSet(KEY_KNOWN_IDS, currentIds).apply()
 
-            // 4. 締切リマインド通知の予約を更新
+            // 4. 締切リマインド通知の予約を更新（端末に手動追加した課題も保持してマージ）
             ReminderScheduler.syncFromJson(
                 context = applicationContext,
                 tasksJson = pendingArray.toString(),
-                offsetsJson = offsetsJson
+                offsetsJson = offsetsJson,
+                preserveManualTasks = true
             )
 
             // 5. 新着課題通知がオンのときだけ通知

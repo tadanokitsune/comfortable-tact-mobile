@@ -1,6 +1,7 @@
 package jp.thers.comfortabletact
 
 import android.content.Context
+import android.net.Uri
 import android.webkit.CookieManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -287,6 +288,56 @@ object FavoritePdfStore {
             return DirectSaveResult(true, "「${entry.folderName}」にオフライン保存しました", entry)
         } catch (_: Exception) {
             return DirectSaveResult(false, "通信エラーにより保存できませんでした")
+        } finally {
+            try {
+                tempFile.delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
+     * 端末内の PDF ファイル（content:// URI）を検証してオフライン保存資料へ取り込みます。
+     */
+    fun importFromUri(
+        context: Context,
+        uri: Uri,
+        displayName: String?,
+        folderName: String?
+    ): DirectSaveResult {
+        val cacheDir = File(context.cacheDir, "pdf_import_tmp").apply { mkdirs() }
+        val tempFile = File(cacheDir, "import_${System.currentTimeMillis()}_${UUID.randomUUID()}.bin")
+        try {
+            context.contentResolver.openInputStream(uri)?.use { inp ->
+                FileOutputStream(tempFile).use { out ->
+                    inp.copyTo(out, bufferSize = 16 * 1024)
+                }
+            } ?: return DirectSaveResult(false, "ファイルを読み込めませんでした")
+
+            if (!tempFile.exists() || tempFile.length() < 5L) {
+                return DirectSaveResult(false, "ファイルが空または読み込めませんでした")
+            }
+
+            val header = ByteArray(4)
+            tempFile.inputStream().use { it.read(header) }
+            val isPdfHeader = header[0] == '%'.code.toByte() &&
+                header[1] == 'P'.code.toByte() &&
+                header[2] == 'D'.code.toByte() &&
+                header[3] == 'F'.code.toByte()
+
+            if (!isPdfHeader) {
+                return DirectSaveResult(false, "PDF 形式ではないファイルは取り込めません")
+            }
+
+            val rawName = (displayName ?: "").trim().ifEmpty { "document.pdf" }
+            val safeName = if (rawName.endsWith(".pdf", ignoreCase = true)) rawName else "$rawName.pdf"
+            val localSourceUrl = "local://${UUID.randomUUID()}"
+            val entry = addFavorite(context, tempFile, safeName, localSourceUrl, folderName)
+                ?: return DirectSaveResult(false, "保存処理に失敗しました")
+
+            return DirectSaveResult(true, "「${entry.folderName}」に追加しました", entry)
+        } catch (_: Exception) {
+            return DirectSaveResult(false, "ファイルの取り込みに失敗しました")
         } finally {
             try {
                 tempFile.delete()

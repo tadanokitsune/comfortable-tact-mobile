@@ -104,8 +104,8 @@ class ReminderWorker(
         val taskId = inputData.getString(KEY_TASK_ID) ?: ""
         val taskType = inputData.getString(KEY_TASK_TYPE) ?: ""
 
-        // 通知を出す直前に別端末での提出状況を確認（オフラインやエラー時はそのまま通知）
-        if (taskType == "assignment" && taskId.isNotEmpty() && isAlreadySubmittedOnServer(taskId)) {
+        // 通知を出す直前に別端末での提出状況を確認（手動課題・オフライン・エラー時はそのまま通知）
+        if (taskType == "assignment" && taskId.isNotEmpty() && !taskId.startsWith("manual_") && isAlreadySubmittedOnServer(taskId)) {
             return Result.success()
         }
 

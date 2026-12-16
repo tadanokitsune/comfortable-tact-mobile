@@ -23,6 +23,7 @@ object ReminderScheduler {
     private const val KEY_OFFSETS_JSON = "offsets_json"
     private const val KEY_NOTIFY_NEW_ASSIGNMENTS = "notify_new_assignments"
     private const val KEY_SYNC_INTERVAL_HOURS = "sync_interval_hours"
+    private const val KEY_MANUAL_TASKS_JSON = "manual_tasks_json"
     const val DEFAULT_SYNC_INTERVAL_HOURS = 6
 
     // デフォルト: 24時間前 / 3時間前 / 1時間前 (分単位)
@@ -133,11 +134,20 @@ object ReminderScheduler {
     /**
      * 未完了タスクの JSON 配列と通知タイミング（分単位の JSON 配列）を受け取り、
      * 既存予約をすべて置き換えます。offsetsJson が "[]" の場合は通知を全キャンセルします。
+     * preserveManualTasks=true のとき（バックグラウンド定期同期時）は、保存済みの手動課題を自動マージします。
      * @return 予約された通知の総件数
      */
-    fun syncFromJson(context: Context, tasksJson: String, offsetsJson: String? = null): Int {
+    fun syncFromJson(
+        context: Context,
+        tasksJson: String,
+        offsetsJson: String? = null,
+        preserveManualTasks: Boolean = false
+    ): Int {
+        val nowMs = System.currentTimeMillis()
+        val effectiveTasksJson = mergeOrSaveManualTasks(context, tasksJson, preserveManualTasks, nowMs)
+
         // ホーム画面ウィジェットも同時に最新化
-        DeadlineWidgetProvider.saveTasksAndRefresh(context, tasksJson)
+        DeadlineWidgetProvider.saveTasksAndRefresh(context, effectiveTasksJson)
 
         ReminderWorker.ensureNotificationChannel(context)
         if (offsetsJson != null) {
@@ -155,11 +165,10 @@ object ReminderScheduler {
             return 0
         }
 
-        val nowMs = System.currentTimeMillis()
         var scheduledCount = 0
 
         try {
-            val array = JSONArray(tasksJson)
+            val array = JSONArray(effectiveTasksJson)
             for (i in 0 until array.length()) {
                 val obj = array.optJSONObject(i) ?: continue
                 val id = obj.optString("id", "")
@@ -212,6 +221,53 @@ object ReminderScheduler {
         }
 
         return scheduledCount
+    }
+
+    private fun mergeOrSaveManualTasks(
+        context: Context,
+        tasksJson: String,
+        preserveManualTasks: Boolean,
+        nowMs: Long
+    ): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return try {
+            val incoming = JSONArray(tasksJson)
+            if (!preserveManualTasks) {
+                // WebView からの最新同期：手動課題（id が manual_ 始まり）を抽出して保存
+                val manualArr = JSONArray()
+                for (i in 0 until incoming.length()) {
+                    val obj = incoming.optJSONObject(i) ?: continue
+                    val id = obj.optString("id", "")
+                    if (id.startsWith("manual_") && obj.optLong("dueMs", 0L) > nowMs) {
+                        manualArr.put(obj)
+                    }
+                }
+                prefs.edit().putString(KEY_MANUAL_TASKS_JSON, manualArr.toString()).apply()
+                tasksJson
+            } else {
+                // バックグラウンド同期：保存済みの未期限切れ手動課題をマージして保持
+                val savedRaw = prefs.getString(KEY_MANUAL_TASKS_JSON, "[]") ?: "[]"
+                val savedManual = JSONArray(savedRaw)
+                if (savedManual.length() == 0) return tasksJson
+
+                val seenIds = mutableSetOf<String>()
+                for (i in 0 until incoming.length()) {
+                    val id = incoming.optJSONObject(i)?.optString("id", "") ?: ""
+                    if (id.isNotEmpty()) seenIds.add(id)
+                }
+                for (i in 0 until savedManual.length()) {
+                    val obj = savedManual.optJSONObject(i) ?: continue
+                    val id = obj.optString("id", "")
+                    if (id.isNotEmpty() && !seenIds.contains(id) && obj.optLong("dueMs", 0L) > nowMs) {
+                        incoming.put(obj)
+                        seenIds.add(id)
+                    }
+                }
+                incoming.toString()
+            }
+        } catch (_: Exception) {
+            tasksJson
+        }
     }
 
     /**

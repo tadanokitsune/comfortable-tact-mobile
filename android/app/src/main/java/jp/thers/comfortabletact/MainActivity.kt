@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
     private var documentStartDarkScript: ScriptHandler? = null
     private var lastScheduledCount: Int = 0
     private var isWebOverlayOpen: Boolean = false
+    private var pendingLocalPdfFolder: String = FavoritePdfStore.DEFAULT_FOLDER
     private val siteNameMap = mutableMapOf<String, String>()
     private val pdfSaveExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
 
@@ -119,6 +120,53 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     callback.onReceiveValue(stagedUris.toTypedArray())
+                }
+            }
+        }
+    }
+
+    // 端末内 PDF をオフライン保存資料へ取り込むためのファイル選択ランチャー
+    private val localPdfImportLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uris = extractSelectedUris(result.resultCode, result.data)
+        if (uris.isEmpty()) return@registerForActivityResult
+        val targetFolder = pendingLocalPdfFolder
+        Toast.makeText(this, "PDF を取り込んでいます...", Toast.LENGTH_SHORT).show()
+        pdfSaveExecutor.execute {
+            var successCount = 0
+            var failCount = 0
+            var lastError = ""
+            for (uri in uris) {
+                val displayName = queryDisplayName(uri)
+                val res = FavoritePdfStore.importFromUri(
+                    context = applicationContext,
+                    uri = uri,
+                    displayName = displayName,
+                    folderName = targetFolder
+                )
+                if (res.success) {
+                    successCount++
+                } else {
+                    failCount++
+                    lastError = res.message
+                }
+            }
+            runOnUiThread {
+                val msg = when {
+                    successCount > 0 && failCount == 0 ->
+                        "${successCount}件の PDF を「$targetFolder」に追加しました"
+                    successCount > 0 && failCount > 0 ->
+                        "${successCount}件を追加、${failCount}件は取り込めませんでした（PDF のみ対応）"
+                    else ->
+                        lastError.ifBlank { "PDF を取り込めませんでした" }
+                }
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                if (!isFinishing && !isDestroyed) {
+                    webView.evaluateJavascript(
+                        "window.__CTM_ON_LOCAL_PDF_IMPORTED__ && window.__CTM_ON_LOCAL_PDF_IMPORTED__();",
+                        null
+                    )
                 }
             }
         }
@@ -924,6 +972,35 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             return removed
+        }
+
+        @JavascriptInterface
+        fun pickAndImportLocalPdfs(folderName: String) {
+            runOnUiThread {
+                val normalized = folderName.trim().ifEmpty { FavoritePdfStore.DEFAULT_FOLDER }
+                pendingLocalPdfFolder = normalized
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+                try {
+                    localPdfImportLauncher.launch(intent)
+                } catch (_: Exception) {
+                    val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        type = "application/pdf"
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                    try {
+                        localPdfImportLauncher.launch(fallback)
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "ファイル選択画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
         }
 
         @JavascriptInterface
