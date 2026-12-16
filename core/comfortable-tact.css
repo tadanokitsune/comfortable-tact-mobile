@@ -2375,3 +2375,166 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   background-image: none !important;
   border-color: #374151 !important;
 }
+
+/* =========================================================
+   ライト / ダーク / Liquid Glass 対応カスタム選択ピッカー
+   ========================================================= */
+.ctm-picker {
+  position: relative;
+  width: 100%;
+}
+
+.ctm-picker-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px !important;
+  border-radius: 11px !important;
+  border: 1px solid #d1d5db !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #111827 !important;
+  font-size: 14px !important;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ctm-picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctm-picker-arrow {
+  flex-shrink: 0;
+  font-size: 11px;
+  opacity: 0.65;
+  transition: transform 0.18s ease;
+}
+
+.ctm-picker.ctm-picker-open .ctm-picker-arrow {
+  transform: rotate(180deg);
+}
+
+.ctm-picker-menu {
+  display: none;
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background-color: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  padding: 4px;
+}
+
+.ctm-picker.ctm-picker-open .ctm-picker-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ctm-picker-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px !important;
+  border: none !important;
+  border-radius: 9px !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  color: #1f2937 !important;
+  font-size: 13px !important;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ctm-picker-item-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctm-picker-check {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0;
+  color: #2563eb;
+}
+
+.ctm-picker-item.ctm-selected {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+  font-weight: 700;
+}
+
+.ctm-picker-item.ctm-selected .ctm-picker-check {
+  opacity: 1;
+}
+
+/* ダークモード（通常・ガラス共通ベース） */
+#ctm-manual-task-modal.ctm-dark .ctm-picker-trigger,
+#ctm-local-pdf-modal.ctm-dark .ctm-picker-trigger {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+  color: #f8fafc !important;
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-picker-menu,
+#ctm-local-pdf-modal.ctm-dark .ctm-picker-menu {
+  background-color: #111827 !important;
+  border-color: #374151 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-picker-item,
+#ctm-local-pdf-modal.ctm-dark .ctm-picker-item {
+  color: #e5e7eb !important;
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-picker-item.ctm-selected,
+#ctm-local-pdf-modal.ctm-dark .ctm-picker-item.ctm-selected {
+  background-color: rgba(59, 130, 246, 0.24) !important;
+  color: #bfdbfe !important;
+}
+
+#ctm-manual-task-modal.ctm-dark .ctm-picker-check,
+#ctm-local-pdf-modal.ctm-dark .ctm-picker-check {
+  color: #60a5fa !important;
+}
+
+/* Liquid Glass（ライト・ダーク） */
+#ctm-manual-task-modal.ctm-glass .ctm-picker-trigger,
+#ctm-local-pdf-modal.ctm-glass .ctm-picker-trigger {
+  background-color: rgba(255, 255, 255, 0.56) !important;
+  border-color: rgba(255, 255, 255, 0.72) !important;
+}
+
+#ctm-manual-task-modal.ctm-glass .ctm-picker-menu,
+#ctm-local-pdf-modal.ctm-glass .ctm-picker-menu {
+  background-color: rgba(255, 255, 255, 0.78) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  border-color: rgba(255, 255, 255, 0.72) !important;
+}
+
+#ctm-manual-task-modal.ctm-glass.ctm-dark .ctm-picker-trigger,
+#ctm-local-pdf-modal.ctm-glass.ctm-dark .ctm-picker-trigger {
+  background-color: rgba(30, 41, 59, 0.62) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+#ctm-manual-task-modal.ctm-glass.ctm-dark .ctm-picker-menu,
+#ctm-local-pdf-modal.ctm-glass.ctm-dark .ctm-picker-menu {
+  background-color: rgba(15, 23, 42, 0.82) !important;
+  border-color: rgba(255, 255, 255, 0.20) !important;
+}

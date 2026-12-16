@@ -161,6 +161,7 @@
   // =========================================================
   const state = {
     sites: {},         // { [siteId]: { id, title, url } }
+    favoriteSiteIds: [], // TACT お気に入り登録済みの siteId 一覧
     tasks: [],         // [{ id, siteId, courseTitle, type, title, dueMs, url }]
     toolUrlCache: {},  // { [siteId]: { assignment?: string, quiz?: string } }
     doneMap: loadJSON(STORAGE_KEYS.DONE, {}),
@@ -765,6 +766,57 @@
     return domSites;
   }
 
+  // DOM 上のお気に入りバー・星付き講義からお気に入り siteId を収集
+  function collectFavoriteSiteIdsFromDOM() {
+    const ids = new Set();
+    // 1. 上部お気に入りバー（PC/iPad 表示等）
+    document.querySelectorAll('#linkNav .Mrphs-sitesNav__menuitem a[href*="/portal/site/"], .Mrphs-sitesNav__menu .Mrphs-sitesNav__menuitem a[href*="/portal/site/"]').forEach((a) => {
+      const id = extractSiteIdFromHref(a.getAttribute("href"));
+      if (id && !id.startsWith("~")) ids.add(id);
+    });
+    // 2. 講義サイト一覧モーダル内の星付き（お気に入り済み）サイト
+    document.querySelectorAll(".fav-sites-entry").forEach((entry) => {
+      const starred = entry.querySelector('.fa-star:not(.fa-star-o), .site-favorite-btn.selected, .site-favorite-btn[aria-checked="true"], .is-selected');
+      if (!starred) return;
+      const a = entry.querySelector('a[href*="/portal/site/"]');
+      const id = a ? extractSiteIdFromHref(a.getAttribute("href")) : "";
+      if (id && !id.startsWith("~")) ids.add(id);
+    });
+    return Array.from(ids);
+  }
+
+  // Sakai の公式お気に入り API (/portal/favorites/list) からお気に入り siteId 一覧を取得
+  async function fetchFavoriteSiteIds() {
+    const domFavs = collectFavoriteSiteIdsFromDOM();
+    try {
+      const data = await fetchJson("/portal/favorites/list");
+      const apiList = Array.isArray(data?.favoriteSiteIds) ? data.favoriteSiteIds : [];
+      const filtered = apiList.filter((id) => typeof id === "string" && id && !id.startsWith("~"));
+      if (filtered.length > 0) {
+        return Array.from(new Set(filtered));
+      }
+    } catch (_) {
+      // API 未対応・エラー時は DOM から収集した一覧を利用
+    }
+    return domFavs;
+  }
+
+  // お気に入り登録されている講義のみを返す（お気に入りが 0 件のときだけ全講義へフォールバック）
+  function getFavoriteSiteList() {
+    const domFavs = collectFavoriteSiteIdsFromDOM();
+    const favSet = new Set([
+      ...(Array.isArray(state.favoriteSiteIds) ? state.favoriteSiteIds : []),
+      ...domFavs,
+    ]);
+    const allSites = Object.entries(state.sites || {})
+      .filter(([id]) => id && !id.startsWith("~"))
+      .map(([id, s]) => ({ id, title: (s && s.title) || id }));
+
+    const favOnly = favSet.size > 0 ? allSites.filter((s) => favSet.has(s.id)) : [];
+    const target = favOnly.length > 0 ? favOnly : allSites;
+    return target.sort((a, b) => a.title.localeCompare(b.title, "ja"));
+  }
+
   function isTaskDone(task) {
     // ユーザーが手動でチェックを変更していればそちらを優先（再提出用に外すことも可能）
     if (Object.prototype.hasOwnProperty.call(state.doneMap, task.id)) {
@@ -936,6 +988,9 @@
       now - cache.quizFetchedAt < CACHE_TTL_MS.QUIZ
     ) {
       state.sites = { ...cache.sites, ...collectSitesFromDOM() };
+      state.favoriteSiteIds = Array.isArray(cache.favoriteSiteIds)
+        ? cache.favoriteSiteIds
+        : collectFavoriteSiteIdsFromDOM();
       state.tasks = mergeAndSortTasks(cache.assignments, cache.quizzes);
       state.lastUpdated = Math.max(cache.assignmentFetchedAt, cache.quizFetchedAt);
       setStatusMessage("");
@@ -951,6 +1006,10 @@
       const needSites =
         forceRefresh || !hasCachedSites || now - (cache.sitesFetchedAt || 0) >= CACHE_TTL_MS.SITES;
       const sites = needSites ? await fetchSites() : { ...cache.sites, ...collectSitesFromDOM() };
+      const favoriteSiteIds =
+        needSites || !Array.isArray(cache?.favoriteSiteIds)
+          ? await fetchFavoriteSiteIds()
+          : cache.favoriteSiteIds;
       const sitesFetchedAt = needSites ? now : cache.sitesFetchedAt;
 
       const needAssignments =
@@ -964,12 +1023,14 @@
       const quizFetchedAt = needQuizzes ? now : cache.quizFetchedAt;
 
       state.sites = sites;
+      state.favoriteSiteIds = favoriteSiteIds;
       state.tasks = mergeAndSortTasks(assignments, quizzes);
       state.lastUpdated = now;
 
       saveJSON(STORAGE_KEYS.CACHE, {
         userId,
         sites,
+        favoriteSiteIds,
         assignments,
         quizzes,
         sitesFetchedAt,
@@ -1726,7 +1787,7 @@
     if (!Array.isArray(list) || list.length === 0) {
       const candidateEmpty = Array.from(
         new Set([
-          ...Object.values(state.sites).map((s) => s.title).filter(Boolean),
+          ...getFavoriteSiteList().map((s) => s.title).filter(Boolean),
           "未分類",
         ])
       ).sort((a, b) => (a === "未分類" ? 1 : b === "未分類" ? -1 : a.localeCompare(b, "ja")));
@@ -1763,11 +1824,11 @@
       return a.localeCompare(b, "ja");
     });
 
-    // 移動先の候補リスト（既存フォルダ＋現在受講中の講義名）
+    // 移動先・追加先の候補リスト（既存フォルダ＋TACTお気に入り講義名）
     const candidateFolders = Array.from(
       new Set([
         ...folderNames,
-        ...Object.values(state.sites).map((s) => s.title).filter(Boolean),
+        ...getFavoriteSiteList().map((s) => s.title).filter(Boolean),
         "未分類",
       ])
     ).sort((a, b) => (a === "未分類" ? 1 : b === "未分類" ? -1 : a.localeCompare(b, "ja")));
@@ -3232,6 +3293,86 @@
   }
 
   // =========================================================
+  // ライト / ダーク / Liquid Glass 完全対応のカスタム選択ピッカー
+  // =========================================================
+  function renderCustomPicker(containerEl, options, initialValue, onChange) {
+    containerEl.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "ctm-picker";
+
+    let currentValue = initialValue;
+    if (!options.some((o) => o.value === currentValue) && options.length > 0) {
+      currentValue = options[0].value;
+    }
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "ctm-picker-trigger";
+
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "ctm-picker-label";
+    const arrowSpan = document.createElement("span");
+    arrowSpan.className = "ctm-picker-arrow";
+    arrowSpan.textContent = "▼";
+    trigger.appendChild(labelSpan);
+    trigger.appendChild(arrowSpan);
+
+    const menu = document.createElement("div");
+    menu.className = "ctm-picker-menu";
+
+    const updateUI = () => {
+      const found = options.find((o) => o.value === currentValue) || options[0];
+      labelSpan.textContent = found ? found.label : "選択してください";
+      menu.querySelectorAll(".ctm-picker-item").forEach((itemBtn) => {
+        const isSel = itemBtn.getAttribute("data-value") === currentValue;
+        itemBtn.classList.toggle("ctm-selected", isSel);
+      });
+    };
+
+    options.forEach((opt) => {
+      const itemBtn = document.createElement("button");
+      itemBtn.type = "button";
+      itemBtn.className = "ctm-picker-item";
+      itemBtn.setAttribute("data-value", opt.value);
+
+      const textSpan = document.createElement("span");
+      textSpan.className = "ctm-picker-item-text";
+      textSpan.textContent = opt.label;
+      const checkSpan = document.createElement("span");
+      checkSpan.className = "ctm-picker-check";
+      checkSpan.textContent = "✓";
+
+      itemBtn.appendChild(textSpan);
+      itemBtn.appendChild(checkSpan);
+      itemBtn.addEventListener("click", () => {
+        currentValue = opt.value;
+        wrap.classList.remove("ctm-picker-open");
+        updateUI();
+        if (typeof onChange === "function") onChange(currentValue);
+      });
+      menu.appendChild(itemBtn);
+    });
+
+    trigger.addEventListener("click", () => {
+      wrap.classList.toggle("ctm-picker-open");
+    });
+
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+    containerEl.appendChild(wrap);
+    updateUI();
+
+    return {
+      getValue: () => currentValue,
+      setValue: (val) => {
+        currentValue = val;
+        updateUI();
+      },
+      close: () => wrap.classList.remove("ctm-picker-open"),
+    };
+  }
+
+  // =========================================================
   // TACT 外課題の手動追加・編集モーダル（この端末のみ保存）
   // =========================================================
   function toDatetimeLocalValue(ms) {
@@ -3254,8 +3395,8 @@
           <div class="ctm-glass-modal-body">
             <p class="ctm-glass-desc">TACT 以外で出された課題をこの端末だけに登録できます。通知やウィジェット、科目一覧の色分けにも自動で反映されます。</p>
             <div class="ctm-form-field">
-              <label class="ctm-form-label" for="ctm-manual-course-select">科目</label>
-              <select class="ctm-select ctm-form-control" id="ctm-manual-course-select"></select>
+              <label class="ctm-form-label">科目（お気に入り講義）</label>
+              <div id="ctm-manual-course-picker"></div>
               <input type="text" class="ctm-input ctm-form-control" id="ctm-manual-course-custom" placeholder="科目名を入力（例: 英語ゼミ / 実験レポート）" style="display:none;margin-top:6px;" />
             </div>
             <div class="ctm-form-field">
@@ -3283,7 +3424,7 @@
     }
 
     const modalTitle = backdrop.querySelector("#ctm-manual-modal-title");
-    const courseSelect = backdrop.querySelector("#ctm-manual-course-select");
+    const pickerHost = backdrop.querySelector("#ctm-manual-course-picker");
     const customInput = backdrop.querySelector("#ctm-manual-course-custom");
     const titleInput = backdrop.querySelector("#ctm-manual-title-input");
     const dueInput = backdrop.querySelector("#ctm-manual-due-input");
@@ -3291,49 +3432,45 @@
 
     modalTitle.textContent = editingTask ? "✏️ 手動課題を編集" : "📝 課題を手動追加";
 
-    // 科目プルダウンを最新化
-    courseSelect.innerHTML = "";
-    const siteList = Object.entries(state.sites || {})
-      .map(([id, s]) => ({ id, title: (s && s.title) || id }))
-      .sort((a, b) => a.title.localeCompare(b.title, "ja"));
+    // お気に入り登録済み講義のみをリスト化（編集中の科目が非お気に入りならそれも維持）
+    const siteList = getFavoriteSiteList();
+    if (editingTask && editingTask.siteId && !siteList.some((s) => s.id === editingTask.siteId)) {
+      siteList.unshift({ id: editingTask.siteId, title: editingTask.courseTitle || editingTask.siteId });
+    }
 
-    siteList.forEach((s) => {
-      const opt = document.createElement("option");
-      opt.value = s.id;
-      opt.textContent = s.title;
-      courseSelect.appendChild(opt);
-    });
-    const customOpt = document.createElement("option");
-    customOpt.value = "__CUSTOM__";
-    customOpt.textContent = "その他（科目名を自由入力）";
-    courseSelect.appendChild(customOpt);
+    const pickerOptions = [
+      ...siteList.map((s) => ({ value: s.id, label: s.title })),
+      { value: "__CUSTOM__", label: "その他（科目名を自由入力）" },
+    ];
 
-    const syncCustomVisibility = () => {
-      customInput.style.display = courseSelect.value === "__CUSTOM__" ? "block" : "none";
-    };
-    courseSelect.onchange = syncCustomVisibility;
-
+    let initialCourseVal = siteList.length > 0 ? siteList[0].id : "__CUSTOM__";
     if (editingTask) {
       if (editingTask.siteId && siteList.some((s) => s.id === editingTask.siteId)) {
-        courseSelect.value = editingTask.siteId;
+        initialCourseVal = editingTask.siteId;
         customInput.value = "";
       } else {
-        courseSelect.value = "__CUSTOM__";
+        initialCourseVal = "__CUSTOM__";
         customInput.value = editingTask.courseTitle || "";
       }
       titleInput.value = editingTask.title || "";
       dueInput.value = toDatetimeLocalValue(editingTask.dueMs);
     } else {
-      courseSelect.value = siteList.length > 0 ? siteList[0].id : "__CUSTOM__";
       customInput.value = "";
       titleInput.value = "";
-      // 初期値: 翌日の 23:59
       const d = new Date();
       d.setDate(d.getDate() + 1);
       d.setHours(23, 59, 0, 0);
       dueInput.value = toDatetimeLocalValue(d.getTime());
     }
-    syncCustomVisibility();
+
+    const syncCustomVisibility = (val) => {
+      customInput.style.display = val === "__CUSTOM__" ? "block" : "none";
+    };
+    const coursePicker = renderCustomPicker(pickerHost, pickerOptions, initialCourseVal, (val) => {
+      syncCustomVisibility(val);
+      if (val === "__CUSTOM__") customInput.focus();
+    });
+    syncCustomVisibility(coursePicker.getValue());
 
     saveBtn.onclick = () => {
       const title = titleInput.value.trim();
@@ -3352,10 +3489,11 @@
 
       let siteId = "";
       let courseTitle = "";
-      if (courseSelect.value === "__CUSTOM__") {
+      const selectedVal = coursePicker.getValue();
+      if (selectedVal === "__CUSTOM__") {
         courseTitle = customInput.value.trim() || "その他";
       } else {
-        siteId = courseSelect.value;
+        siteId = selectedVal;
         const found = siteList.find((s) => s.id === siteId);
         courseTitle = found ? found.title : siteId;
       }
@@ -3416,10 +3554,10 @@
             <button type="button" class="ctm-icon-btn" id="ctm-local-pdf-close-btn">閉じる</button>
           </div>
           <div class="ctm-glass-modal-body">
-            <p class="ctm-glass-desc">保存先のフォルダを選んでから、端末内の PDF ファイルを選択します（複数選択にも対応しています）。</p>
+            <p class="ctm-glass-desc">保存先のフォルダ（お気に入り講義・既存フォルダ）を選んでから、端末内の PDF ファイルを選択します（複数選択にも対応しています）。</p>
             <div class="ctm-form-field">
-              <label class="ctm-form-label" for="ctm-local-pdf-folder-select">保存先フォルダ</label>
-              <select class="ctm-select ctm-form-control" id="ctm-local-pdf-folder-select"></select>
+              <label class="ctm-form-label">保存先フォルダ</label>
+              <div id="ctm-local-pdf-folder-picker"></div>
               <input type="text" class="ctm-input ctm-form-control" id="ctm-local-pdf-folder-custom" placeholder="新しいフォルダ名を入力" style="display:none;margin-top:6px;" />
             </div>
             <div class="ctm-form-actions">
@@ -3438,32 +3576,29 @@
       backdrop.querySelector("#ctm-local-pdf-cancel-btn").addEventListener("click", closeLocalPdfImportModal);
     }
 
-    const select = backdrop.querySelector("#ctm-local-pdf-folder-select");
+    const pickerHost = backdrop.querySelector("#ctm-local-pdf-folder-picker");
     const customInput = backdrop.querySelector("#ctm-local-pdf-folder-custom");
     const pickBtn = backdrop.querySelector("#ctm-local-pdf-pick-btn");
 
-    select.innerHTML = "";
     const folders = Array.isArray(candidateFolders) && candidateFolders.length > 0 ? candidateFolders : ["未分類"];
-    folders.forEach((f) => {
-      const opt = document.createElement("option");
-      opt.value = f;
-      opt.textContent = f;
-      select.appendChild(opt);
-    });
-    const newOpt = document.createElement("option");
-    newOpt.value = "__NEW__";
-    newOpt.textContent = "＋ 新しいフォルダを作成...";
-    select.appendChild(newOpt);
+    const pickerOptions = [
+      ...folders.map((f) => ({ value: f, label: `📁 ${f}` })),
+      { value: "__NEW__", label: "＋ 新しいフォルダを作成..." },
+    ];
 
     customInput.value = "";
-    const syncVis = () => {
-      customInput.style.display = select.value === "__NEW__" ? "block" : "none";
+    const syncVis = (val) => {
+      customInput.style.display = val === "__NEW__" ? "block" : "none";
     };
-    select.onchange = syncVis;
-    syncVis();
+    const folderPicker = renderCustomPicker(pickerHost, pickerOptions, folders[0], (val) => {
+      syncVis(val);
+      if (val === "__NEW__") customInput.focus();
+    });
+    syncVis(folderPicker.getValue());
 
     pickBtn.onclick = () => {
-      const folder = select.value === "__NEW__" ? (customInput.value.trim() || "未分類") : select.value;
+      const selectedVal = folderPicker.getValue();
+      const folder = selectedVal === "__NEW__" ? (customInput.value.trim() || "未分類") : selectedVal;
       closeLocalPdfImportModal();
       try {
         window.AndroidTactBridge.pickAndImportLocalPdfs(folder);
