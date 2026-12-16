@@ -2563,7 +2563,8 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
 #ctm-manual-task-modal.ctm-glass.ctm-dark .ctm-icon-btn,
 #ctm-local-pdf-modal.ctm-glass.ctm-dark .ctm-icon-btn,
 #ctm-ios-update-modal.ctm-glass.ctm-dark .ctm-icon-btn,
-#ctm-glass-modal.ctm-glass.ctm-dark .ctm-icon-btn {
+#ctm-glass-modal.ctm-glass.ctm-dark .ctm-icon-btn,
+#ctm-news-modal.ctm-glass.ctm-dark .ctm-icon-btn {
   background-color: rgba(30, 41, 59, 0.78) !important;
   background-image: none !important;
   border-color: rgba(255, 255, 255, 0.26) !important;

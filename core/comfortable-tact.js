@@ -1282,9 +1282,9 @@
     listEl.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 1) return;
       const target = e.target;
-      // 設定タブ内のガラススライダーや入力欄、保存資料の長押しドラッグ中は無効化
+      // 設定タブ内のガラススライダーやカスタムピッカー、入力欄、保存資料の長押しドラッグ中は無効化
       if (
-        (target && target.closest(".ctm-theme-slider, .ctm-icon-slider, .ctm-glass-toggle-slider, input, select, textarea")) ||
+        (target && target.closest(".ctm-theme-slider, .ctm-icon-slider, .ctm-glass-toggle-slider, .ctm-picker, input, select, textarea")) ||
         document.querySelector(".ctm-pdf-card-dragging")
       ) {
         tracking = false;
@@ -1779,10 +1779,13 @@
   const WebPdfStore = (function () {
     const DB_NAME = "ctm_web_pdfs_v1";
     const STORE_NAME = "pdfs";
+    let dbPromise = null;
 
     function openDb() {
-      return new Promise((resolve, reject) => {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
         if (!window.indexedDB) {
+          dbPromise = null;
           reject(new Error("IndexedDB 非対応"));
           return;
         }
@@ -1794,8 +1797,12 @@
           }
         };
         req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error || new Error("DB open error"));
+        req.onerror = () => {
+          dbPromise = null;
+          reject(req.error || new Error("DB open error"));
+        };
       });
+      return dbPromise;
     }
 
     async function putBlob(id, blob) {
@@ -1980,7 +1987,10 @@
       },
       pickAndImportLocal(folderName) {
         const targetFolder = (folderName || "").trim() || "未分類";
+        const oldInput = document.getElementById("ctm-web-pdf-file-input");
+        if (oldInput) oldInput.remove();
         const input = document.createElement("input");
+        input.id = "ctm-web-pdf-file-input";
         input.type = "file";
         input.accept = "application/pdf,.pdf";
         input.multiple = true;
@@ -2316,6 +2326,7 @@
         state.bulkMoveOpen = false;
         state.pdfSelectMode = false;
         renderFavoritePdfs(container);
+        injectResourceStarButtons();
       });
       row1.appendChild(pickerHost);
       row1.appendChild(applySelectBtn);
@@ -2343,6 +2354,7 @@
         state.bulkMoveOpen = false;
         state.pdfSelectMode = false;
         renderFavoritePdfs(container);
+        injectResourceStarButtons();
       });
       row2.appendChild(customInput);
       row2.appendChild(createBtn);
@@ -2619,6 +2631,7 @@
           } catch (_) {
           }
           renderFavoritePdfs(container);
+          injectResourceStarButtons();
         });
 
         actions.appendChild(moveBtn);
@@ -3708,7 +3721,11 @@
     });
 
     trigger.addEventListener("click", () => {
-      wrap.classList.toggle("ctm-picker-open");
+      const willOpen = !wrap.classList.contains("ctm-picker-open");
+      document.querySelectorAll(".ctm-picker.ctm-picker-open").forEach((el) => {
+        if (el !== wrap) el.classList.remove("ctm-picker-open");
+      });
+      wrap.classList.toggle("ctm-picker-open", willOpen);
     });
 
     wrap.appendChild(trigger);
@@ -3914,8 +3931,8 @@
       qBtn.addEventListener("click", () => {
         selHour = qt.h;
         selMinute = qt.m;
-        hourCol.scroller.scrollTo({ top: selHour * ITEM_H, behavior: "smooth" });
-        minCol.scroller.scrollTo({ top: selMinute * ITEM_H, behavior: "smooth" });
+        hourCol.syncTo(selHour);
+        minCol.syncTo(selMinute);
         updatePreview();
       });
       quickRow.appendChild(qBtn);
