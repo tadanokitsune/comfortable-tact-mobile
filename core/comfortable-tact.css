@@ -2132,7 +2132,18 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
 }
 
 .ctm-ios-steps li {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.ctm-ios-step-img {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  margin-top: 7px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
 }
 
 .ctm-ios-steps code {

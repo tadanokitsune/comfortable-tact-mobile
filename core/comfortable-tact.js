@@ -3541,6 +3541,7 @@
   function openIosUpdateGuideModal() {
     let backdrop = document.getElementById("ctm-ios-update-backdrop");
     if (!backdrop) {
+      const imgBase = "https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/docs/images";
       backdrop = document.createElement("div");
       backdrop.id = "ctm-ios-update-backdrop";
       backdrop.innerHTML = `
@@ -3552,14 +3553,22 @@
           <div class="ctm-glass-modal-body">
             <p class="ctm-glass-desc" id="ctm-ios-update-ver-note"></p>
             <ol class="ctm-ios-steps">
-              <li>下の <strong>「最新版をダウンロード」</strong> を <strong>長押し</strong> → <strong>「リンク先のファイルをダウンロード」</strong> を選びます。</li>
-              <li>「ファイル」アプリで Userscripts に指定したフォルダ（例：「ダウンロード」）を開き、<strong>古い <code>comfortable-tact.user.js</code> を削除</strong>します。</li>
-              <li>Safari で TACT を再読み込みすると最新版が反映されます（右上の「📢お知らせ」で最新バージョンを確認できます）。</li>
+              <li>
+                <div>Safari のアドレスバーにある <strong><code>&lt;/&gt;</code>（Userscripts アイコン）</strong> をタップします（表示されない場合はパズルマーク → Userscripts）。</div>
+                <img class="ctm-ios-step-img" src="${imgBase}/ios-update-1.png" alt="アドレスバーのUserscriptsアイコンをタップ" loading="lazy" onerror="this.style.display='none'" />
+              </li>
+              <li>
+                <div>開いたメニューの左上にある <strong>雲のマーク（更新アイコン）</strong> をタップします。</div>
+                <img class="ctm-ios-step-img" src="${imgBase}/ios-update-2.png" alt="左上の雲のアイコンをタップ" loading="lazy" onerror="this.style.display='none'" />
+              </li>
+              <li>
+                <div><strong>「Check Updates」</strong> をタップして更新を実行し、TACT を再読み込みすると最新版が反映されます。</div>
+                <img class="ctm-ios-step-img" src="${imgBase}/ios-update-3.png" alt="Check Updatesをタップ" loading="lazy" onerror="this.style.display='none'" />
+              </li>
             </ol>
             <div class="ctm-ios-link-box">
-              <a class="ctm-primary-btn ctm-ios-dl-link" href="${IOS_USERSCRIPT_DOWNLOAD_URL}" target="_blank" rel="noopener">最新版をダウンロード（長押し推奨）</a>
+              <a class="ctm-ios-raw-link" href="${IOS_USERSCRIPT_DOWNLOAD_URL}" target="_blank" rel="noopener">うまく更新できない場合はこちら（長押しで手動ダウンロード）</a>
               <button type="button" class="ctm-icon-btn" id="ctm-ios-copy-url-btn">ダウンロード URL をコピー</button>
-              <a class="ctm-ios-raw-link" href="${IOS_USERSCRIPT_RAW_URL}" target="_blank" rel="noopener">Userscripts 拡張機能で直接開く（上級者向け）</a>
             </div>
           </div>
         </div>
