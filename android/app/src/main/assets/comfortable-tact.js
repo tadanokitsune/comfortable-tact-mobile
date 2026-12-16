@@ -3547,10 +3547,10 @@
       backdrop.innerHTML = `
         <div id="ctm-ios-update-modal" role="dialog" aria-label="iOS アップデート方法">
           <div class="ctm-glass-modal-head">
-            <h3 class="ctm-glass-modal-title">📲 iPhone / iPad の更新方法</h3>
+            <h3 class="ctm-glass-modal-title" id="ctm-ios-modal-title">📲 iPhone / iPad の更新方法</h3>
             <button type="button" class="ctm-icon-btn" id="ctm-ios-update-close-btn">閉じる</button>
           </div>
-          <div class="ctm-glass-modal-body">
+          <div class="ctm-glass-modal-body" id="ctm-ios-view-auto">
             <p class="ctm-glass-desc" id="ctm-ios-update-ver-note"></p>
             <ol class="ctm-ios-steps">
               <li>
@@ -3567,18 +3567,46 @@
               </li>
             </ol>
             <div class="ctm-ios-link-box">
-              <a class="ctm-ios-raw-link" href="${IOS_USERSCRIPT_DOWNLOAD_URL}" target="_blank" rel="noopener">うまく更新できない場合はこちら（長押しで手動ダウンロード）</a>
+              <button type="button" class="ctm-icon-btn" id="ctm-ios-show-manual-btn">うまく更新できない場合はこちら</button>
+            </div>
+          </div>
+          <div class="ctm-glass-modal-body" id="ctm-ios-view-manual" style="display:none;">
+            <p class="ctm-glass-desc">Userscripts の自動更新でうまくいかない場合は、以下の手順で最新版ファイルを手動で差し替えてください。</p>
+            <ol class="ctm-ios-steps">
+              <li>下の <strong>「最新版をダウンロード」</strong> を <strong>長押し</strong> → <strong>「リンク先のファイルをダウンロード」</strong> を選びます。</li>
+              <li><strong>「ファイル」アプリ</strong> を開き、<strong>「この iPhone 内 / この iPad 内」→「ダウンロード」</strong> フォルダに移動します。</li>
+              <li>保存された <code>comfortable-tact.user.js</code> を <strong>長押し</strong> → <strong>「移動」</strong> を選択します。</li>
+              <li><strong>Userscripts で選択しているフォルダ</strong> を選んで移動（同じファイルがある場合は置き換え）します。</li>
+              <li>Safari で TACT を再読み込みすると最新版が反映されます。</li>
+            </ol>
+            <div class="ctm-ios-link-box">
+              <a class="ctm-primary-btn ctm-ios-dl-link" href="${IOS_USERSCRIPT_DOWNLOAD_URL}" target="_blank" rel="noopener">最新版をダウンロード（長押し）</a>
               <button type="button" class="ctm-icon-btn" id="ctm-ios-copy-url-btn">ダウンロード URL をコピー</button>
+              <button type="button" class="ctm-icon-btn" id="ctm-ios-back-auto-btn">← 通常の更新方法に戻る</button>
             </div>
           </div>
         </div>
       `;
       document.body.appendChild(backdrop);
 
+      const showManualView = (isManual) => {
+        const autoView = backdrop.querySelector("#ctm-ios-view-auto");
+        const manualView = backdrop.querySelector("#ctm-ios-view-manual");
+        const titleEl = backdrop.querySelector("#ctm-ios-modal-title");
+        if (autoView) autoView.style.display = isManual ? "none" : "";
+        if (manualView) manualView.style.display = isManual ? "" : "none";
+        if (titleEl) {
+          titleEl.textContent = isManual ? "📂 手動ダウンロードでの更新方法" : "📲 iPhone / iPad の更新方法";
+        }
+      };
+
       backdrop.addEventListener("click", (e) => {
         if (e.target === backdrop) closeIosUpdateGuideModal();
       });
       backdrop.querySelector("#ctm-ios-update-close-btn").addEventListener("click", closeIosUpdateGuideModal);
+      backdrop.querySelector("#ctm-ios-show-manual-btn").addEventListener("click", () => showManualView(true));
+      backdrop.querySelector("#ctm-ios-back-auto-btn").addEventListener("click", () => showManualView(false));
+      backdrop._resetToAutoView = () => showManualView(false);
       backdrop.querySelector("#ctm-ios-copy-url-btn").addEventListener("click", () => {
         const btn = backdrop.querySelector("#ctm-ios-copy-url-btn");
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3594,6 +3622,10 @@
           window.prompt("下の URL をコピーして Safari で開いてください", IOS_USERSCRIPT_DOWNLOAD_URL);
         }
       });
+    }
+
+    if (typeof backdrop._resetToAutoView === "function") {
+      backdrop._resetToAutoView();
     }
 
     const noteEl = backdrop.querySelector("#ctm-ios-update-ver-note");
