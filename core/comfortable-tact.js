@@ -3373,14 +3373,198 @@
   }
 
   // =========================================================
-  // TACT 外課題の手動追加・編集モーダル（この端末のみ保存）
+  // ライト / ダーク / Liquid Glass 対応 縦スクロール日時ホイールピッカー
   // =========================================================
-  function toDatetimeLocalValue(ms) {
-    const d = new Date(ms);
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  function renderWheelDateTimePicker(containerEl, initialMs) {
+    const ITEM_H = 40;
+    const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+    const initDate = new Date(initialMs);
+    let selMonth = initDate.getMonth() + 1; // 1..12
+    let selDay = initDate.getDate();        // 1..31
+    let selHour = initDate.getHours();      // 0..23
+    let selMinute = initDate.getMinutes();  // 0..59
+    const baseYear = initDate.getFullYear();
+
+    // 選択された月日から適切な年を自動判定（例: 12月に1月を選んだら翌年）
+    function resolveYear(m, d) {
+      const now = new Date();
+      const thisYear = now.getFullYear();
+      // 編集時などで明確に別年が初期値の場合は、同じ月なら初期年を優先
+      if (baseYear !== thisYear && m === initDate.getMonth() + 1) {
+        return baseYear;
+      }
+      const candidate = new Date(thisYear, m - 1, d, 23, 59, 59);
+      // 現在より 30 日以上前なら翌年扱い（例: 12月に1〜2月の締切を設定するとき）
+      if (candidate.getTime() < now.getTime() - 30 * 24 * 60 * 60 * 1000) {
+        return thisYear + 1;
+      }
+      return thisYear;
+    }
+
+    function getDaysInMonth(y, m) {
+      return new Date(y, m, 0).getDate();
+    }
+
+    containerEl.innerHTML = "";
+    const root = document.createElement("div");
+    root.className = "ctm-dt-picker";
+
+    // 上部リアルタイムプレビュー（○月○日(曜) ○○:○○）
+    const preview = document.createElement("div");
+    preview.className = "ctm-dt-preview";
+    root.appendChild(preview);
+
+    // 4列ホイールコンテナ
+    const wheelsWrap = document.createElement("div");
+    wheelsWrap.className = "ctm-dt-wheels";
+
+    // 中央選択ハイライト帯
+    const highlightBand = document.createElement("div");
+    highlightBand.className = "ctm-dt-highlight";
+    wheelsWrap.appendChild(highlightBand);
+
+    function createColumn(headerText, items, getInitialIdx, onSelectIdx) {
+      const colWrap = document.createElement("div");
+      colWrap.className = "ctm-dt-col-wrap";
+
+      const head = document.createElement("div");
+      head.className = "ctm-dt-col-head";
+      head.textContent = headerText;
+      colWrap.appendChild(head);
+
+      const scroller = document.createElement("div");
+      scroller.className = "ctm-dt-col";
+
+      const renderItems = (newItems, targetIdx) => {
+        scroller.innerHTML = "";
+        const topPad = document.createElement("div");
+        topPad.className = "ctm-dt-spacer";
+        scroller.appendChild(topPad);
+
+        newItems.forEach((label, idx) => {
+          const item = document.createElement("div");
+          item.className = "ctm-dt-item";
+          item.textContent = label;
+          item.addEventListener("click", () => {
+            scroller.scrollTo({ top: idx * ITEM_H, behavior: "smooth" });
+          });
+          scroller.appendChild(item);
+        });
+
+        const botPad = document.createElement("div");
+        botPad.className = "ctm-dt-spacer";
+        scroller.appendChild(botPad);
+
+        const clamped = Math.max(0, Math.min(newItems.length - 1, targetIdx));
+        scroller.scrollTop = clamped * ITEM_H;
+        updateActiveVisual(clamped);
+      };
+
+      const updateActiveVisual = (activeIdx) => {
+        const els = scroller.querySelectorAll(".ctm-dt-item");
+        els.forEach((el, i) => {
+          el.classList.toggle("ctm-dt-active", i === activeIdx);
+        });
+      };
+
+      let scrollRaf = null;
+      scroller.addEventListener("scroll", () => {
+        if (scrollRaf) cancelAnimationFrame(scrollRaf);
+        scrollRaf = requestAnimationFrame(() => {
+          const count = scroller.querySelectorAll(".ctm-dt-item").length;
+          if (count === 0) return;
+          const idx = Math.max(0, Math.min(count - 1, Math.round(scroller.scrollTop / ITEM_H)));
+          updateActiveVisual(idx);
+          onSelectIdx(idx);
+        });
+      }, { passive: true });
+
+      renderItems(items, getInitialIdx());
+      colWrap.appendChild(scroller);
+      wheelsWrap.appendChild(colWrap);
+
+      return {
+        scroller,
+        renderItems,
+        syncTo: (idx) => {
+          scroller.scrollTop = Math.max(0, idx) * ITEM_H;
+          updateActiveVisual(Math.max(0, idx));
+        },
+      };
+    }
+
+    const updatePreview = () => {
+      const y = resolveYear(selMonth, selDay);
+      const maxD = getDaysInMonth(y, selMonth);
+      if (selDay > maxD) selDay = maxD;
+      const dObj = new Date(y, selMonth - 1, selDay, selHour, selMinute, 0, 0);
+      const wd = WEEKDAYS[dObj.getDay()];
+      const hh = String(selHour).padStart(2, "0");
+      const mm = String(selMinute).padStart(2, "0");
+      const nowYear = new Date().getFullYear();
+      const yearPrefix = y !== nowYear ? `${y}年` : "";
+      preview.textContent = `${yearPrefix}${selMonth}月${selDay}日(${wd}) ${hh}:${mm}`;
+    };
+
+    const monthItems = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
+    const makeDayItems = (y, m) => Array.from({ length: getDaysInMonth(y, m) }, (_, i) => `${i + 1}日`);
+    const hourItems = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}時`);
+    const minItems = Array.from({ length: 60 }, (_, i) => `${String(i).padStart(2, "0")}分`);
+
+    let dayCol = null;
+    const monthCol = createColumn("月", monthItems, () => selMonth - 1, (idx) => {
+      const nextM = idx + 1;
+      if (nextM === selMonth) return;
+      selMonth = nextM;
+      const y = resolveYear(selMonth, Math.min(selDay, 28));
+      const maxD = getDaysInMonth(y, selMonth);
+      if (selDay > maxD) selDay = maxD;
+      if (dayCol) {
+        dayCol.renderItems(makeDayItems(y, selMonth), selDay - 1);
+      }
+      updatePreview();
+    });
+
+    dayCol = createColumn("日", makeDayItems(resolveYear(selMonth, selDay), selMonth), () => selDay - 1, (idx) => {
+      selDay = idx + 1;
+      updatePreview();
+    });
+
+    const hourCol = createColumn("時", hourItems, () => selHour, (idx) => {
+      selHour = idx;
+      updatePreview();
+    });
+
+    const minCol = createColumn("分", minItems, () => selMinute, (idx) => {
+      selMinute = idx;
+      updatePreview();
+    });
+
+    root.appendChild(wheelsWrap);
+    containerEl.appendChild(root);
+    updatePreview();
+
+    return {
+      syncPositions: () => {
+        monthCol.syncTo(selMonth - 1);
+        dayCol.syncTo(selDay - 1);
+        hourCol.syncTo(selHour);
+        minCol.syncTo(selMinute);
+        updatePreview();
+      },
+      getTimestamp: () => {
+        const y = resolveYear(selMonth, selDay);
+        const maxD = getDaysInMonth(y, selMonth);
+        const d = Math.min(selDay, maxD);
+        return new Date(y, selMonth - 1, d, selHour, selMinute, 0, 0).getTime();
+      },
+    };
   }
 
+  // =========================================================
+  // TACT 外課題の手動追加・編集モーダル（この端末のみ保存）
+  // =========================================================
   function openManualTaskModal(editingTask) {
     let backdrop = document.getElementById("ctm-manual-task-backdrop");
     if (!backdrop) {
@@ -3404,8 +3588,8 @@
               <input type="text" class="ctm-input ctm-form-control" id="ctm-manual-title-input" placeholder="例: 演習プリント 第5回" />
             </div>
             <div class="ctm-form-field">
-              <label class="ctm-form-label" for="ctm-manual-due-input">締切日時（必須）</label>
-              <input type="datetime-local" class="ctm-input ctm-form-control" id="ctm-manual-due-input" />
+              <label class="ctm-form-label">締切日時（縦スクロールで選択）</label>
+              <div id="ctm-manual-due-picker"></div>
             </div>
             <div class="ctm-form-actions">
               <button type="button" class="ctm-icon-btn" id="ctm-manual-cancel-btn">キャンセル</button>
@@ -3427,7 +3611,7 @@
     const pickerHost = backdrop.querySelector("#ctm-manual-course-picker");
     const customInput = backdrop.querySelector("#ctm-manual-course-custom");
     const titleInput = backdrop.querySelector("#ctm-manual-title-input");
-    const dueInput = backdrop.querySelector("#ctm-manual-due-input");
+    const duePickerHost = backdrop.querySelector("#ctm-manual-due-picker");
     const saveBtn = backdrop.querySelector("#ctm-manual-save-btn");
 
     modalTitle.textContent = editingTask ? "✏️ 手動課題を編集" : "📝 課題を手動追加";
@@ -3444,6 +3628,7 @@
     ];
 
     let initialCourseVal = siteList.length > 0 ? siteList[0].id : "__CUSTOM__";
+    let initialDueMs;
     if (editingTask) {
       if (editingTask.siteId && siteList.some((s) => s.id === editingTask.siteId)) {
         initialCourseVal = editingTask.siteId;
@@ -3453,14 +3638,14 @@
         customInput.value = editingTask.courseTitle || "";
       }
       titleInput.value = editingTask.title || "";
-      dueInput.value = toDatetimeLocalValue(editingTask.dueMs);
+      initialDueMs = editingTask.dueMs;
     } else {
       customInput.value = "";
       titleInput.value = "";
       const d = new Date();
       d.setDate(d.getDate() + 1);
       d.setHours(23, 59, 0, 0);
-      dueInput.value = toDatetimeLocalValue(d.getTime());
+      initialDueMs = d.getTime();
     }
 
     const syncCustomVisibility = (val) => {
@@ -3472,6 +3657,8 @@
     });
     syncCustomVisibility(coursePicker.getValue());
 
+    const duePicker = renderWheelDateTimePicker(duePickerHost, initialDueMs);
+
     saveBtn.onclick = () => {
       const title = titleInput.value.trim();
       if (!title) {
@@ -3479,11 +3666,9 @@
         titleInput.focus();
         return;
       }
-      const dueRaw = dueInput.value;
-      const dueMs = dueRaw ? new Date(dueRaw).getTime() : NaN;
+      const dueMs = duePicker.getTimestamp();
       if (!Number.isFinite(dueMs)) {
         window.alert("締切日時を正しく選択してください。");
-        dueInput.focus();
         return;
       }
 
@@ -3531,6 +3716,9 @@
     backdrop.classList.add("ctm-open");
     applyTheme();
     syncNativeOverlayState();
+    requestAnimationFrame(() => {
+      duePicker.syncPositions();
+    });
   }
 
   function closeManualTaskModal() {
