@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Comfortable TACT Mobile
 // @namespace    https://tact.ac.thers.ac.jp/
-// @version      1.3.1
+// @version      1.3.2
 // @description  東海国立大学機構 TACT のモバイル表示向けに、科目一覧の締切色付けと課題・小テスト一覧を追加します。
 // @match        https://tact.ac.thers.ac.jp/*
 // @updateURL    https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
@@ -31,7 +31,7 @@
   // =========================================================
   // 定数・設定
   // =========================================================
-  const SCRIPT_VERSION = "1.3.1";
+  const SCRIPT_VERSION = "1.3.2";
   const GITHUB_LATEST_RELEASE_API =
     "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
   const REMOTE_NOTICE_URL =
@@ -56,6 +56,16 @@
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.3.2",
+      date: "2026/12/17",
+      title: "履修・成績確認ショートカット追加＆起動時の表示を高速化しました",
+      items: [
+        "TACT 上部ヘッダーのベルマーク左隣に、履修・成績確認サイト（Campusmate）へすぐ移動できる学士帽アイコンを追加しました。",
+        "ダークモード中でも Campusmate 等の遷移先では元の見やすい表示を維持し、Android 版では右下の「← TACTに戻る」ボタンから 1 タップで直前の TACT ページへ戻れるようにしました（iOS 版は新しいタブで開きます）。",
+        "ページ読み込み中の先行注入とキャッシュ即時描画により、アプリ起動時の「課題一覧」ボタンや学士帽アイコンの表示を大幅に高速化しました。",
+      ],
+    },
     {
       version: "1.3.1",
       date: "2026/12/16",

@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var backToTactButton: TextView
 
     private var injectedScriptCache: String? = null
+    private var earlyInjectedUrl: String? = null
     private var lastTactUrl: String = TACT_HOME_URL
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var documentStartDarkScript: ScriptHandler? = null
@@ -352,6 +353,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageCommitVisible(view: WebView?, url: String?) {
                 super.onPageCommitVisible(view, url)
+                earlyInjectedUrl = null
                 val isTactPage = url != null && Uri.parse(url).host?.equals(TACT_HOST, ignoreCase = true) == true
                 applyWebViewBackgroundForUrl(url)
                 updateBackToTactButtonVisibility(url)
@@ -391,14 +393,16 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     progressBar.visibility = View.GONE
                 }
-                // 画像や重いフレームの完了（onPageFinished）を待たず、DOM 構築が進んだ早い段階でコア JS を先行注入
+                // 画像や重いフレームの完了（onPageFinished）を待たず、DOM 構築が進んだ早い段階で 1 回だけ先行注入
                 if (newProgress >= 40) {
                     val curUrl = view?.url
                     if (
                         curUrl != null &&
+                        curUrl != earlyInjectedUrl &&
                         !curUrl.contains("/__offline_library__") &&
                         Uri.parse(curUrl).host?.equals(TACT_HOST, ignoreCase = true) == true
                     ) {
+                        earlyInjectedUrl = curUrl
                         injectComfortableTactScript()
                     }
                 }
