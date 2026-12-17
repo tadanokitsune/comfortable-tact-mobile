@@ -24,6 +24,7 @@
     "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
   const REMOTE_NOTICE_URL =
     "https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/docs/remote-notice.json";
+  const CAMPUSMATE_URL = "https://app4.srv.nagoya-u.ac.jp/eduapi/gknsso/campusmate";
   const IOS_USERSCRIPT_DOWNLOAD_URL =
     "https://github.com/tadanokitsune/comfortable-tact-mobile/releases/latest/download/comfortable-tact.user.js";
   const IOS_USERSCRIPT_RAW_URL =
@@ -3453,9 +3454,49 @@
     });
   }
 
+  // =========================================================
+  // TACT ヘッダーのベルマーク左隣に学士帽アイコン（履修・成績確認）を配置
+  // =========================================================
+  function injectCampusmateHeaderButton() {
+    if (document.getElementById("ctm-campusmate-btn")) return;
+    const headerRoot = document.querySelector(".Mrphs-topHeader, #headerMax, #mastLogin");
+    if (!headerRoot) return;
+
+    const bellRaw =
+      headerRoot.querySelector('[id*="bullhorn"]') ||
+      headerRoot.querySelector('[class*="bullhorn"]') ||
+      headerRoot.querySelector(".fa-bell, .fa-bell-o");
+    if (!bellRaw) return;
+
+    const bellTarget = bellRaw.closest("a, button, .Mrphs-bullhorn, [id*='bullhorn'], [class*='bullhorn']") || bellRaw;
+    const parent = bellTarget.parentElement;
+    if (!parent) return;
+
+    const link = document.createElement("a");
+    link.id = "ctm-campusmate-btn";
+    link.className = "ctm-campusmate-btn";
+    link.href = CAMPUSMATE_URL;
+    link.title = "履修・成績確認（Campusmate）";
+    link.setAttribute("aria-label", "履修・成績確認（Campusmate）を開く");
+    link.innerHTML =
+      '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">' +
+      '<path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm-7 9.18V16c0 1.66 3.13 3 7 3s7-1.34 7-3v-3.82L12 16l-7-3.82z"/>' +
+      "</svg>";
+
+    if (parent.tagName === "LI" && parent.parentElement) {
+      const li = document.createElement("li");
+      li.className = "ctm-campusmate-li";
+      li.appendChild(link);
+      parent.parentElement.insertBefore(li, parent);
+    } else {
+      parent.insertBefore(link, bellTarget);
+    }
+  }
+
   function applyAllUI() {
     ensureUI();
     applyTheme();
+    injectCampusmateHeaderButton();
     highlightCourseLists();
     injectResourceStarButtons();
     updateFab();
@@ -3481,6 +3522,8 @@
         node.id === "ctm-ios-update-backdrop" ||
         node.id === "ctm-manual-task-backdrop" ||
         node.id === "ctm-local-pdf-backdrop" ||
+        node.id === "ctm-campusmate-btn" ||
+        node.classList?.contains("ctm-campusmate-li") ||
         node.classList?.contains("ctm-course-badge") ||
         node.classList?.contains("ctm-star-btn") ||
         node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop")
@@ -3499,6 +3542,7 @@
 
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        injectCampusmateHeaderButton();
         highlightCourseLists();
         injectResourceStarButtons();
         const mode = state.notifySettings.themeMode || "auto";

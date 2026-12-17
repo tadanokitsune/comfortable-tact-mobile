@@ -2915,3 +2915,54 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
 #ctm-sheet.ctm-dark .ctm-remote-link {
   color: #93c5fd !important;
 }
+
+/* =========================================================
+   TACT ヘッダー内 学士帽アイコン（履修・成績確認ショートカット）
+   ========================================================= */
+.ctm-campusmate-li {
+  display: inline-flex;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#ctm-campusmate-btn.ctm-campusmate-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-right: 4px;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 999px;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  text-decoration: none !important;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+#ctm-campusmate-btn.ctm-campusmate-btn:active {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  transform: scale(0.92);
+}
+
+#ctm-campusmate-btn.ctm-campusmate-btn svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: currentColor !important;
+  background: transparent !important;
+}
+
+html.ctm-page-dark #ctm-campusmate-btn.ctm-campusmate-btn {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #cbd5e1 !important;
+}
