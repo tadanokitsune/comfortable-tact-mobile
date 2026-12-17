@@ -3488,6 +3488,11 @@
     link.id = "ctm-campusmate-btn";
     link.className = "ctm-campusmate-btn";
     link.href = CAMPUSMATE_URL;
+    if (!window.AndroidTactBridge) {
+      // iOS Safari 等では新しいタブで開き、元の TACT タブにすぐ戻れるようにする
+      link.target = "_blank";
+      link.rel = "noopener";
+    }
     link.title = "履修・成績確認（Campusmate）";
     link.setAttribute("aria-label", "履修・成績確認（Campusmate）を開く");
     link.innerHTML =

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -30,6 +31,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,8 +80,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var progressBar: ProgressBar
+    private lateinit var backToTactButton: TextView
 
     private var injectedScriptCache: String? = null
+    private var lastTactUrl: String = TACT_HOME_URL
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var documentStartDarkScript: ScriptHandler? = null
     private var lastScheduledCount: Int = 0
@@ -192,6 +196,9 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.webView)
         swipeRefresh = findViewById(R.id.swipeRefresh)
         progressBar = findViewById(R.id.progressBar)
+        backToTactButton = findViewById(R.id.backToTactButton)
+
+        setupBackToTactButton()
 
         ReminderWorker.ensureNotificationChannel(this)
         ReminderScheduler.ensurePeriodicBackgroundSync(this)
@@ -347,6 +354,7 @@ class MainActivity : AppCompatActivity() {
                 super.onPageCommitVisible(view, url)
                 val isTactPage = url != null && Uri.parse(url).host?.equals(TACT_HOST, ignoreCase = true) == true
                 applyWebViewBackgroundForUrl(url)
+                updateBackToTactButtonVisibility(url)
                 // ダークモード時は TACT ページのみ最初の描画フレームで先行ダーク CSS と iframe ダーク化を当てて白フラッシュを防止
                 if (isDarkThemeActive() && isTactPage) {
                     injectEarlyDarkShield(view)
@@ -361,6 +369,7 @@ class MainActivity : AppCompatActivity() {
                 swipeRefresh.isRefreshing = false
                 CookieManager.getInstance().flush()
                 applyWebViewBackgroundForUrl(url)
+                updateBackToTactButtonVisibility(url)
 
                 // オフライン専用ページでは TACT 用スクリプトを注入しない
                 if (url != null && url.contains("/__offline_library__")) {
@@ -707,6 +716,42 @@ class MainActivity : AppCompatActivity() {
             return
         }
         webView.evaluateJavascript(script, null)
+    }
+
+    private fun setupBackToTactButton() {
+        val density = resources.displayMetrics.density
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * density
+            setColor(Color.parseColor("#002C76"))
+            setStroke((1f * density).toInt().coerceAtLeast(1), Color.parseColor("#3B82F6"))
+        }
+        backToTactButton.background = bg
+        backToTactButton.setOnClickListener {
+            backToTactButton.visibility = View.GONE
+            webView.loadUrl(lastTactUrl.ifBlank { TACT_HOME_URL })
+        }
+    }
+
+    private fun updateBackToTactButtonVisibility(url: String?) {
+        if (!::backToTactButton.isInitialized) return
+        if (url.isNullOrBlank()) {
+            backToTactButton.visibility = View.GONE
+            return
+        }
+        val host = Uri.parse(url).host?.lowercase() ?: ""
+        if (host == TACT_HOST) {
+            if (!url.contains("/__offline_library__")) {
+                lastTactUrl = url
+            }
+            backToTactButton.visibility = View.GONE
+            return
+        }
+        // Campusmate 等、大学関連の遷移先ページでは右下に「← TACTに戻る」を表示
+        val showReturn = host.endsWith("nagoya-u.ac.jp") ||
+            host.endsWith("gifu-u.ac.jp") ||
+            host.endsWith("thers.ac.jp")
+        backToTactButton.visibility = if (showReturn) View.VISIBLE else View.GONE
     }
 
     private fun setupSwipeRefresh() {
