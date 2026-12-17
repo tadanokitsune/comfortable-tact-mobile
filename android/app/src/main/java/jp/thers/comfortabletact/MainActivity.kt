@@ -345,8 +345,10 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageCommitVisible(view: WebView?, url: String?) {
                 super.onPageCommitVisible(view, url)
-                // ダークモード時は最初の描画フレームで即座に広範な先行ダーク CSS と iframe ダーク化を当てて白フラッシュを防止
-                if (isDarkThemeActive() && url != null && Uri.parse(url).host?.equals(TACT_HOST, ignoreCase = true) == true) {
+                val isTactPage = url != null && Uri.parse(url).host?.equals(TACT_HOST, ignoreCase = true) == true
+                applyWebViewBackgroundForUrl(url)
+                // ダークモード時は TACT ページのみ最初の描画フレームで先行ダーク CSS と iframe ダーク化を当てて白フラッシュを防止
+                if (isDarkThemeActive() && isTactPage) {
                     injectEarlyDarkShield(view)
                 }
             }
@@ -358,6 +360,7 @@ class MainActivity : AppCompatActivity() {
                 swipeRefresh.isEnabled = true
                 swipeRefresh.isRefreshing = false
                 CookieManager.getInstance().flush()
+                applyWebViewBackgroundForUrl(url)
 
                 // オフライン専用ページでは TACT 用スクリプトを注入しない
                 if (url != null && url.contains("/__offline_library__")) {
@@ -1036,11 +1039,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyWebViewBackgroundForTheme() {
         val isDark = isDarkThemeActive()
-        val bg = if (isDark) Color.parseColor("#12151C") else Color.WHITE
+        applyWebViewBackgroundForUrl(if (::webView.isInitialized) webView.url else null)
+        syncDocumentStartDarkScript(isDark)
+    }
+
+    private fun applyWebViewBackgroundForUrl(url: String?) {
+        val isTactOrInitial = url.isNullOrBlank() ||
+            Uri.parse(url).host?.equals(TACT_HOST, ignoreCase = true) == true
+        val useDarkBg = isDarkThemeActive() && isTactOrInitial
+        val bg = if (useDarkBg) Color.parseColor("#12151C") else Color.WHITE
         window.decorView.setBackgroundColor(bg)
         webView.setBackgroundColor(bg)
         swipeRefresh.setBackgroundColor(bg)
-        syncDocumentStartDarkScript(isDark)
     }
 
     private fun isUsingCellularNetwork(): Boolean {
