@@ -4577,6 +4577,23 @@
     injectStyleIfNeeded();
     ensureUI();
     applyTheme();
+    injectCampusmateHeaderButton();
+    // サーバー通信を待たず、キャッシュがあれば即座に課題件数・科目色付け・☆ボタンを先行表示
+    const cached = loadJSON(STORAGE_KEYS.CACHE, null);
+    if (cached && cached.sites && Array.isArray(cached.assignments) && Array.isArray(cached.quizzes)) {
+      state.sites = { ...cached.sites, ...collectSitesFromDOM() };
+      if (Array.isArray(cached.favoriteSiteIds)) {
+        state.favoriteSiteIds = cached.favoriteSiteIds;
+      }
+      state.tasks = mergeAndSortTasks(cached.assignments, cached.quizzes);
+      state.lastUpdated = Math.max(cached.assignmentFetchedAt || 0, cached.quizFetchedAt || 0);
+      updateFab();
+      highlightCourseLists();
+      injectResourceStarButtons();
+    } else {
+      state.tasks = mergeAndSortTasks([], []);
+      updateFab();
+    }
     observeCourseDrawer();
     loadAllData(false);
     maybeShowNewsAfterUpdate();

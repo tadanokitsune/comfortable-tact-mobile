@@ -391,6 +391,17 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     progressBar.visibility = View.GONE
                 }
+                // 画像や重いフレームの完了（onPageFinished）を待たず、DOM 構築が進んだ早い段階でコア JS を先行注入
+                if (newProgress >= 40) {
+                    val curUrl = view?.url
+                    if (
+                        curUrl != null &&
+                        !curUrl.contains("/__offline_library__") &&
+                        Uri.parse(curUrl).host?.equals(TACT_HOST, ignoreCase = true) == true
+                    ) {
+                        injectComfortableTactScript()
+                    }
+                }
             }
 
             override fun onShowFileChooser(
