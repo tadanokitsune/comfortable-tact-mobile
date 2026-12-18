@@ -2986,39 +2986,49 @@ html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([clas
   #linkNav,
   #linkNav .Mrphs-sitesNav__menu,
   .Mrphs-siteHierarchy {
-    display: flex !important;
-    align-items: center !important;
-    flex-wrap: nowrap !important;
     max-width: 100vw !important;
     box-sizing: border-box !important;
-    overflow: hidden !important;
   }
 
-  #linkNav .Mrphs-sitesNav__menuitem:not(.view-all-sites-btn):not([class*="all-sites"]):not([id*="allSites"]),
+  /* 科目名リンク・テキストを必ず「講義サイト一覧」ボタン分の余白を残して「…」省略 */
+  .Mrphs-sitesNav__menuitem--current-site,
+  .Mrphs-sitesNav__menuitem--current-site a,
+  .Mrphs-sitesNav__menuitem--current-site span,
   .Mrphs-siteHierarchy .Mrphs-hierarchy--parent-sites,
   .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName,
-  .Mrphs-siteHierarchy .Mrphs-hierarchy-item {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    overflow: hidden !important;
-  }
-
-  #linkNav .Mrphs-sitesNav__menuitem:not(.view-all-sites-btn):not([class*="all-sites"]):not([id*="allSites"]) > a,
-  #linkNav .Mrphs-sitesNav__menuitem:not(.view-all-sites-btn):not([class*="all-sites"]):not([id*="allSites"]) > a > span,
   .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName a,
-  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName span {
-    display: block !important;
-    max-width: 100% !important;
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName span,
+  .Mrphs-siteHierarchy .Mrphs-hierarchy-item,
+  .Mrphs-siteHierarchy a[href*="/portal/site/"],
+  .Mrphs-mainHeader .ctm-mobile-course-truncate,
+  .Mrphs-mainHeader .ctm-mobile-course-truncate a,
+  .Mrphs-mainHeader .ctm-mobile-course-truncate span,
+  .ctm-mobile-course-truncate {
+    max-width: calc(100vw - 152px) !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
+    display: inline-block !important;
+    vertical-align: middle !important;
+    box-sizing: border-box !important;
+  }
+
+  .ctm-mobile-header-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
   }
 
   #linkNav .view-all-sites-btn,
   .Mrphs-sitesNav .view-all-sites-btn,
   .Mrphs-mainHeader .view-all-sites-btn,
   #viewAllSites,
-  [id*="allSites"].view-all-sites-btn {
+  .ctm-mobile-all-sites-btn {
     flex: 0 0 auto !important;
     flex-shrink: 0 !important;
     margin-left: auto !important;

@@ -3581,10 +3581,42 @@
     }
   }
 
+  function fixMobileHeaderCourseTitleOverflow() {
+    if (window.innerWidth > 800) return;
+    const header = document.querySelector(".Mrphs-mainHeader, #headerMax") || document.body;
+    if (!header) return;
+
+    // 「講義サイト一覧」ボタンを検出（ID / クラス / テキストから確実に特定）
+    const allSitesBtn =
+      header.querySelector("#viewAllSites, .view-all-sites-btn, [id*='allSites']") ||
+      Array.from(header.querySelectorAll("a, button")).find((el) =>
+        (el.textContent || "").includes("講義サイト一覧")
+      );
+    if (allSitesBtn) {
+      allSitesBtn.classList.add("ctm-mobile-all-sites-btn");
+      const row = allSitesBtn.parentElement;
+      if (row && row !== document.body) {
+        row.classList.add("ctm-mobile-header-row");
+        Array.from(row.children).forEach((child) => {
+          if (child === allSitesBtn || child.contains(allSitesBtn)) return;
+          if (child.id === "ctm-campusmate-btn") return;
+          child.classList.add("ctm-mobile-course-truncate");
+        });
+      }
+    }
+
+    // ヘッダー内の科目リンク自体にも省略クラスを付与
+    header.querySelectorAll('a[href*="/portal/site/"], .Mrphs-sitesNav__menuitem--current-site, .Mrphs-hierarchy--siteName').forEach((el) => {
+      if (el.closest("#selectSiteModal, #otherSitesMenuWrap")) return;
+      el.classList.add("ctm-mobile-course-truncate");
+    });
+  }
+
   function applyAllUI() {
     ensureUI();
     applyTheme();
     injectCampusmateHeaderButton();
+    fixMobileHeaderCourseTitleOverflow();
     highlightCourseLists();
     injectResourceStarButtons();
     updateFab();
@@ -4649,6 +4681,7 @@
     ensureUI();
     applyTheme();
     injectCampusmateHeaderButton();
+    fixMobileHeaderCourseTitleOverflow();
     // サーバー通信を待たず、キャッシュがあれば即座に課題件数・科目色付け・☆ボタンを先行表示
     const cached = loadJSON(STORAGE_KEYS.CACHE, null);
     if (cached && cached.sites && Array.isArray(cached.assignments) && Array.isArray(cached.quizzes)) {
