@@ -2961,8 +2961,69 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   background: transparent !important;
 }
 
-html.ctm-page-dark #ctm-campusmate-btn.ctm-campusmate-btn {
+/* ダークモード時は学士帽アイコンとベルアイコンの色を完全に統一（赤い件数バッジは除外） */
+html.ctm-page-dark #ctm-campusmate-btn.ctm-campusmate-btn,
+html.ctm-page-dark #ctm-campusmate-btn.ctm-campusmate-btn svg,
+html.ctm-page-dark .Mrphs-topHeader [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-topHeader [class*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-topHeader [id*="bullhorn"] *:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark .Mrphs-topHeader [class*="bullhorn"] *:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark #headerMax [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark #headerMax [id*="bullhorn"] *:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark #mastLogin [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
+html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([class*="badge"]) {
   background: transparent !important;
   background-color: transparent !important;
-  color: #cbd5e1 !important;
+  color: #e2e8f0 !important;
+  fill: #e2e8f0 !important;
+}
+
+/* =========================================================
+   モバイル表示で科目名が長いときに「講義サイト一覧」ボタンが消える不具合を防止
+   ========================================================= */
+@media (max-width: 800px) {
+  .Mrphs-mainHeader .Mrphs-sitesNav,
+  #linkNav,
+  #linkNav .Mrphs-sitesNav__menu,
+  .Mrphs-siteHierarchy {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+
+  #linkNav .Mrphs-sitesNav__menuitem:not(.view-all-sites-btn):not([class*="all-sites"]):not([id*="allSites"]),
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--parent-sites,
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName,
+  .Mrphs-siteHierarchy .Mrphs-hierarchy-item {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  #linkNav .Mrphs-sitesNav__menuitem:not(.view-all-sites-btn):not([class*="all-sites"]):not([id*="allSites"]) > a,
+  #linkNav .Mrphs-sitesNav__menuitem:not(.view-all-sites-btn):not([class*="all-sites"]):not([id*="allSites"]) > a > span,
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName a,
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName span {
+    display: block !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  #linkNav .view-all-sites-btn,
+  .Mrphs-sitesNav .view-all-sites-btn,
+  .Mrphs-mainHeader .view-all-sites-btn,
+  #viewAllSites,
+  [id*="allSites"].view-all-sites-btn {
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    margin-left: auto !important;
+    white-space: nowrap !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
 }
