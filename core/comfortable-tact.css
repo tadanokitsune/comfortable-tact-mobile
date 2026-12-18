@@ -2980,60 +2980,25 @@ html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([clas
 
 /* =========================================================
    モバイル表示で科目名が長いときに「講義サイト一覧」ボタンが消える不具合を防止
+   （※上部ヘッダー .Mrphs-topHeader には一切触れず、2段目の科目名のみ安全に省略）
    ========================================================= */
 @media (max-width: 800px) {
-  .Mrphs-mainHeader .Mrphs-sitesNav,
-  #linkNav,
-  #linkNav .Mrphs-sitesNav__menu,
-  .Mrphs-siteHierarchy {
-    max-width: 100vw !important;
-    box-sizing: border-box !important;
-  }
-
-  /* 科目名リンク・テキストを必ず「講義サイト一覧」ボタン分の余白を残して「…」省略 */
   .Mrphs-sitesNav__menuitem--current-site,
-  .Mrphs-sitesNav__menuitem--current-site a,
-  .Mrphs-sitesNav__menuitem--current-site span,
-  .Mrphs-siteHierarchy .Mrphs-hierarchy--parent-sites,
-  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName,
-  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName a,
-  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName span,
-  .Mrphs-siteHierarchy .Mrphs-hierarchy-item,
-  .Mrphs-siteHierarchy a[href*="/portal/site/"],
-  .Mrphs-mainHeader .ctm-mobile-course-truncate,
-  .Mrphs-mainHeader .ctm-mobile-course-truncate a,
-  .Mrphs-mainHeader .ctm-mobile-course-truncate span,
-  .ctm-mobile-course-truncate {
+  .Mrphs-sitesNav__menuitem--current-site > a,
+  .Mrphs-sitesNav__menuitem--current-site > a > span,
+  .Mrphs-hierarchy--siteName,
+  .Mrphs-hierarchy--siteName > a,
+  .Mrphs-hierarchy--siteName > a > span {
     max-width: calc(100vw - 152px) !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
-    display: inline-block !important;
-    vertical-align: middle !important;
-    box-sizing: border-box !important;
-  }
-
-  .ctm-mobile-header-row {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    flex-wrap: nowrap !important;
-    width: 100% !important;
-    max-width: 100vw !important;
-    overflow: hidden !important;
-    box-sizing: border-box !important;
   }
 
   #linkNav .view-all-sites-btn,
   .Mrphs-sitesNav .view-all-sites-btn,
-  .Mrphs-mainHeader .view-all-sites-btn,
-  #viewAllSites,
-  .ctm-mobile-all-sites-btn {
-    flex: 0 0 auto !important;
+  #viewAllSites {
     flex-shrink: 0 !important;
-    margin-left: auto !important;
     white-space: nowrap !important;
-    visibility: visible !important;
-    opacity: 1 !important;
   }
 }
