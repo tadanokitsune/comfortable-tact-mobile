@@ -26,8 +26,14 @@ object StaticAssetCache {
     private const val KEY_ENABLED = "data_saver_cache_enabled"
     private const val DIR_NAME = "tact_static_cache"
     private const val TACT_HOST = "tact.ac.thers.ac.jp"
-    private const val MAX_CACHE_BYTES = 50L * 1024L * 1024L // 50MB
+    private const val MAX_CACHE_BYTES = 80L * 1024L * 1024L // 80MB
     private const val EXPIRE_MS = 14L * 24L * 60L * 60L * 1000L // 14日
+
+    private val EXCLUDED_PATH_PREFIXES = listOf(
+        "/direct/",
+        "/access/",
+        "/webdav/"
+    )
 
     private val CACHEABLE_EXTENSIONS = setOf(
         "css", "js", "woff", "woff2", "ttf", "otf", "eot",
@@ -54,7 +60,10 @@ object StaticAssetCache {
         val host = uri.host?.lowercase() ?: return false
         if (host != TACT_HOST) return false
         val path = uri.path ?: return false
-        if (!path.startsWith("/library/")) return false
+        // API や講義資料・提出ファイル系は静的アセットキャッシュの対象外
+        if (EXCLUDED_PATH_PREFIXES.any { path.startsWith(it, ignoreCase = true) }) {
+            return false
+        }
         val ext = path.substringAfterLast('.', "").lowercase()
         return ext in CACHEABLE_EXTENSIONS
     }
