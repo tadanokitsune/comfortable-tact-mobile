@@ -2980,25 +2980,53 @@ html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([clas
 
 /* =========================================================
    モバイル表示で科目名が長いときに「講義サイト一覧」ボタンが消える不具合を防止
-   （※上部ヘッダー .Mrphs-topHeader には一切触れず、2段目の科目名のみ安全に省略）
+   （TACT の tool.css 構造に合わせ、position:absolute の .Mrphs-siteHierarchy 幅を制限して「…」省略）
    ========================================================= */
-@media (max-width: 800px) {
-  .Mrphs-sitesNav__menuitem--current-site,
-  .Mrphs-sitesNav__menuitem--current-site > a,
-  .Mrphs-sitesNav__menuitem--current-site > a > span,
-  .Mrphs-hierarchy--siteName,
-  .Mrphs-hierarchy--siteName > a,
-  .Mrphs-hierarchy--siteName > a > span {
-    max-width: calc(100vw - 152px) !important;
+@media only screen and (max-width: 800px) {
+  .Mrphs-siteHierarchy,
+  html.ctm-page-dark .Mrphs-siteHierarchy {
+    max-width: calc(100vw - 150px) !important;
+    width: calc(100vw - 150px) !important;
+    overflow: hidden !important;
+    background-color: transparent !important;
+    box-sizing: border-box !important;
+  }
+
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--sites,
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--parent-sites,
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName,
+  .Mrphs-siteHierarchy #mobile-breadcrumb,
+  .Mrphs-siteHierarchy #current-site-tab {
+    display: block !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
   }
 
-  #linkNav .view-all-sites-btn,
-  .Mrphs-sitesNav .view-all-sites-btn,
-  #viewAllSites {
-    flex-shrink: 0 !important;
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName a:not(.Mrphs-hierarchy--toolName):not(.phone-hidden),
+  .Mrphs-siteHierarchy a.Mrphs-hierarchy-item:not(.Mrphs-hierarchy--toolName):not(.phone-hidden),
+  .Mrphs-siteHierarchy #current-site-tab a {
+    display: block !important;
+    max-width: 100% !important;
+    margin-left: 12px !important;
+    margin-right: 6px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
     white-space: nowrap !important;
+  }
+
+  .Mrphs-siteHierarchy .Mrphs-hierarchy--siteName-label {
+    display: block !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .Mrphs-skipNav__menu li.Mrphs-skipNav__menuitem.Mrphs-skipNav__menuitem--worksite a {
+    position: relative !important;
+    z-index: 2 !important;
   }
 }
