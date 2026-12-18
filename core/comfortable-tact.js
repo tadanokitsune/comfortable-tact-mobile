@@ -1096,9 +1096,41 @@
     }
   }
 
+  function isConstrainedNetwork() {
+    try {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn) {
+        if (conn.saveData) return true;
+        const et = String(conn.effectiveType || "").toLowerCase();
+        if (et === "slow-2g" || et === "2g" || et === "3g") return true;
+      }
+    } catch (_) {
+    }
+    try {
+      if (window.AndroidTactBridge && typeof window.AndroidTactBridge.isCellularNetwork === "function") {
+        return Boolean(window.AndroidTactBridge.isCellularNetwork());
+      }
+    } catch (_) {
+    }
+    return false;
+  }
+
+  function getEffectiveCacheTtl() {
+    // モバイル回線・低速制限時はキャッシュ有効時間を延長して API 通信量を大幅削減
+    if (isConstrainedNetwork()) {
+      return {
+        ASSIGNMENT: 15 * 60 * 1000, // 15分
+        QUIZ: 30 * 60 * 1000,       // 30分
+        SITES: 60 * 60 * 1000,      // 60分
+      };
+    }
+    return CACHE_TTL_MS;
+  }
+
   async function loadAllData(forceRefresh = false) {
     if (state.isLoading) return;
     const now = Date.now();
+    const ttl = getEffectiveCacheTtl();
 
     // まずログイン状態を確認（未ログイン画面では取得もキャッシュ保存もしない）
     const userId = await fetchCurrentUserId();
@@ -1120,8 +1152,8 @@
       Object.keys(cache.sites).length > 0 &&
       Array.isArray(cache.assignments) &&
       Array.isArray(cache.quizzes) &&
-      now - cache.assignmentFetchedAt < CACHE_TTL_MS.ASSIGNMENT &&
-      now - cache.quizFetchedAt < CACHE_TTL_MS.QUIZ
+      now - cache.assignmentFetchedAt < ttl.ASSIGNMENT &&
+      now - cache.quizFetchedAt < ttl.QUIZ
     ) {
       state.sites = { ...cache.sites, ...collectSitesFromDOM() };
       state.favoriteSiteIds = Array.isArray(cache.favoriteSiteIds)
@@ -1140,7 +1172,7 @@
     try {
       const hasCachedSites = isSameUserCache && cache.sites && Object.keys(cache.sites).length > 0;
       const needSites =
-        forceRefresh || !hasCachedSites || now - (cache.sitesFetchedAt || 0) >= CACHE_TTL_MS.SITES;
+        forceRefresh || !hasCachedSites || now - (cache.sitesFetchedAt || 0) >= ttl.SITES;
       const sites = needSites ? await fetchSites() : { ...cache.sites, ...collectSitesFromDOM() };
       const favoriteSiteIds =
         needSites || !Array.isArray(cache?.favoriteSiteIds)
@@ -1149,12 +1181,12 @@
       const sitesFetchedAt = needSites ? now : cache.sitesFetchedAt;
 
       const needAssignments =
-        forceRefresh || !hasCachedSites || now - (cache.assignmentFetchedAt || 0) >= CACHE_TTL_MS.ASSIGNMENT;
+        forceRefresh || !hasCachedSites || now - (cache.assignmentFetchedAt || 0) >= ttl.ASSIGNMENT;
       const assignments = needAssignments ? await fetchAssignments(sites) : cache.assignments;
       const assignmentFetchedAt = needAssignments ? now : cache.assignmentFetchedAt;
 
       const needQuizzes =
-        forceRefresh || !hasCachedSites || now - (cache.quizFetchedAt || 0) >= CACHE_TTL_MS.QUIZ;
+        forceRefresh || !hasCachedSites || now - (cache.quizFetchedAt || 0) >= ttl.QUIZ;
       const quizzes = needQuizzes ? await fetchQuizzes(sites) : cache.quizzes;
       const quizFetchedAt = needQuizzes ? now : cache.quizFetchedAt;
 
@@ -3272,6 +3304,47 @@
       }
     });
 
+    // 4.5. 高速・省データキャッシュ設定カード（Android 専用）
+    if (typeof window.AndroidTactBridge.isDataSaverCacheEnabled === "function") {
+      let cacheEnabled = true;
+      let cacheBytes = 0;
+      try {
+        cacheEnabled = Boolean(window.AndroidTactBridge.isDataSaverCacheEnabled());
+        cacheBytes = Number(window.AndroidTactBridge.getDataSaverCacheSizeBytes() || 0);
+      } catch (_) {
+      }
+      const cacheCard = document.createElement("div");
+      cacheCard.className = "ctm-settings-card";
+      cacheCard.innerHTML = `
+        <div class="ctm-settings-row">
+          <div>
+            <p class="ctm-settings-title">⚡ 高速・省データキャッシュ</p>
+            <p class="ctm-settings-desc">TACT の共通ファイルと一度開いた PDF を一時キャッシュし、通信量削減と高速表示を行います（☆保存資料とは別管理）。</p>
+          </div>
+          <input type="checkbox" class="ctm-check" id="ctm-data-saver-toggle" ${cacheEnabled ? "checked" : ""} />
+        </div>
+        <div class="ctm-settings-row" style="margin-top:10px;">
+          <span class="ctm-settings-desc">現在のキャッシュ使用量: <strong>${formatFileSize(cacheBytes) || "0 B"}</strong></span>
+          <button type="button" class="ctm-icon-btn" id="ctm-clear-data-saver-btn">キャッシュを削除</button>
+        </div>
+      `;
+      container.appendChild(cacheCard);
+
+      cacheCard.querySelector("#ctm-data-saver-toggle").addEventListener("change", (e) => {
+        try {
+          window.AndroidTactBridge.setDataSaverCacheEnabled(e.target.checked);
+        } catch (_) {
+        }
+      });
+      cacheCard.querySelector("#ctm-clear-data-saver-btn").addEventListener("click", () => {
+        try {
+          window.AndroidTactBridge.clearDataSaverCache();
+        } catch (_) {
+        }
+        renderNotifySettings(container);
+      });
+    }
+
     // 5. アプリのアップデート確認カード
     if (typeof window.AndroidTactBridge.checkForUpdate === "function") {
       let currentVer = "";
@@ -4593,41 +4666,56 @@
       updateFab();
     }
     observeCourseDrawer();
-    loadAllData(false);
     maybeShowNewsAfterUpdate();
 
-    // リモートお知らせを静かにチェック（Android / iOS 両対応）
-    setTimeout(() => {
-      fetchRemoteNotices(false);
-    }, 1800);
+    // 低速回線時にページ本体の表示と帯域を奪い合わないよう、重い API 同期はページ読み込み完了後に開始
+    let apiStarted = false;
+    const startBackgroundFetches = () => {
+      if (apiStarted) return;
+      apiStarted = true;
+      loadAllData(false);
 
-    // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック（実験版 -exp は除く）
-    if (
-      !state.updateCheckedOnce &&
-      window.AndroidTactBridge &&
-      typeof window.AndroidTactBridge.checkForUpdate === "function"
-    ) {
-      let ver = "";
-      try {
-        ver = window.AndroidTactBridge.getAppVersion() || "";
-      } catch (_) {
-      }
-      if (!ver.includes("exp")) {
+      // リモートお知らせを静かにチェック（Android / iOS 両対応）
+      setTimeout(() => {
+        fetchRemoteNotices(false);
+      }, 2200);
+
+      // Android アプリ内では起動時に1回だけ最新バージョンを静かにチェック（実験版 -exp は除く）
+      if (
+        !state.updateCheckedOnce &&
+        window.AndroidTactBridge &&
+        typeof window.AndroidTactBridge.checkForUpdate === "function"
+      ) {
+        let ver = "";
+        try {
+          ver = window.AndroidTactBridge.getAppVersion() || "";
+        } catch (_) {
+        }
+        if (!ver.includes("exp")) {
+          state.updateCheckedOnce = true;
+          setTimeout(() => {
+            try {
+              window.AndroidTactBridge.checkForUpdate(true);
+            } catch (_) {
+              // 無視
+            }
+          }, 3200);
+        }
+      } else if (!state.updateCheckedOnce && !window.AndroidTactBridge) {
+        // iOS / Userscript 版でも 6 時間キャッシュ付きで最新リリースを静かに確認
         state.updateCheckedOnce = true;
         setTimeout(() => {
-          try {
-            window.AndroidTactBridge.checkForUpdate(true);
-          } catch (_) {
-            // 無視
-          }
-        }, 2500);
+          checkIosUpdate(true);
+        }, 3200);
       }
-    } else if (!state.updateCheckedOnce && !window.AndroidTactBridge) {
-      // iOS / Userscript 版でも 6 時間キャッシュ付きで最新リリースを静かに確認
-      state.updateCheckedOnce = true;
-      setTimeout(() => {
-        checkIosUpdate(true);
-      }, 2500);
+    };
+
+    if (document.readyState === "complete") {
+      setTimeout(startBackgroundFetches, 250);
+    } else {
+      window.addEventListener("load", () => setTimeout(startBackgroundFetches, 250), { once: true });
+      // 画像等が極端に遅い場合でも 3 秒後には開始するフェイルセーフ
+      setTimeout(startBackgroundFetches, 3000);
     }
   }
 

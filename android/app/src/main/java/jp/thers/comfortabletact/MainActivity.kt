@@ -27,6 +27,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -312,6 +313,15 @@ class MainActivity : AppCompatActivity() {
         cookieManager.setAcceptThirdPartyCookies(webView, true)
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val cached = StaticAssetCache.interceptOrFetch(applicationContext, request)
+                if (cached != null) return cached
+                return super.shouldInterceptRequest(view, request)
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -1064,6 +1074,41 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun isDataSaverCacheEnabled(): Boolean {
+            return StaticAssetCache.isEnabled(applicationContext)
+        }
+
+        @JavascriptInterface
+        fun setDataSaverCacheEnabled(enabled: Boolean) {
+            StaticAssetCache.setEnabled(applicationContext, enabled)
+        }
+
+        @JavascriptInterface
+        fun getDataSaverCacheSizeBytes(): Long {
+            return StaticAssetCache.getCacheSizeBytes(applicationContext) +
+                PdfAutoCache.getCacheSizeBytes(applicationContext)
+        }
+
+        @JavascriptInterface
+        fun clearDataSaverCache(): Boolean {
+            StaticAssetCache.clearCache(applicationContext)
+            PdfAutoCache.clearCache(applicationContext)
+            runOnUiThread {
+                Toast.makeText(
+                    this@MainActivity,
+                    "一時キャッシュを削除しました（お気に入り保存資料はそのまま残ります）",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun isCellularNetwork(): Boolean {
+            return isUsingCellularNetwork()
         }
 
         @JavascriptInterface

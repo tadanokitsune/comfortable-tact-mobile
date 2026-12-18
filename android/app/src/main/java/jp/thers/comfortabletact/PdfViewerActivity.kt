@@ -191,27 +191,31 @@ class PdfViewerActivity : AppCompatActivity() {
         ioExecutor.execute {
             try {
                 val targetFile: File
+                val existingFav = if (localFilePath.isBlank() && pdfUrl.isNotBlank()) {
+                    FavoritePdfStore.findByUrlOrPath(this, pdfUrl, null)
+                } else {
+                    null
+                }
+
                 if (localFilePath.isNotBlank() && File(localFilePath).exists()) {
                     targetFile = File(localFilePath)
                     isTemporaryFile = false
+                } else if (existingFav != null && File(existingFav.localPath).exists()) {
+                    // お気に入り保存済みの PDF は通信せずローカルから即表示
+                    targetFile = File(existingFav.localPath)
+                    isTemporaryFile = false
                 } else {
-                    val cacheDir = File(cacheDir, "pdf_preview").apply { mkdirs() }
-                    cacheDir.listFiles()?.forEach { old ->
-                        if (System.currentTimeMillis() - old.lastModified() > 24 * 60 * 60 * 1000L) {
-                            old.delete()
-                        }
-                    }
-                    val tempFile = File(cacheDir, "preview_${System.currentTimeMillis()}.pdf")
-                    val downloaded = downloadWithRedirect(pdfUrl, tempFile)
-                    if (!downloaded || !tempFile.exists() || tempFile.length() == 0L) {
+                    val fetchRes = PdfAutoCache.getOrFetchPdf(applicationContext, pdfUrl, userAgent)
+                    val fetchedFile = fetchRes.file
+                    if (fetchedFile == null || !fetchedFile.exists() || fetchedFile.length() == 0L) {
                         runOnUiThread {
                             tvLoadingStatus.text = "PDF の読み込みに失敗しました"
                             Toast.makeText(this, "PDF を読み込めませんでした", Toast.LENGTH_SHORT).show()
                         }
                         return@execute
                     }
-                    targetFile = tempFile
-                    isTemporaryFile = true
+                    targetFile = fetchedFile
+                    isTemporaryFile = fetchRes.isTemporary
                 }
 
                 pdfFile = targetFile
