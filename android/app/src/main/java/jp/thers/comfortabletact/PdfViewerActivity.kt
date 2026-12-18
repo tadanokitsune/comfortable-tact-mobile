@@ -27,9 +27,6 @@ import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
 /**
@@ -229,48 +226,6 @@ class PdfViewerActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun downloadWithRedirect(startUrl: String, destFile: File): Boolean {
-        var currentUrl = startUrl
-        val cookieManager = CookieManager.getInstance()
-
-        for (redirectCount in 0 until 8) {
-            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 20_000
-                readTimeout = 30_000
-                instanceFollowRedirects = false
-                val cookie = cookieManager.getCookie(currentUrl)
-                if (!cookie.isNullOrEmpty()) {
-                    setRequestProperty("Cookie", cookie)
-                }
-                if (userAgent.isNotEmpty()) {
-                    setRequestProperty("User-Agent", userAgent)
-                }
-            }
-
-            try {
-                val code = conn.responseCode
-                if (code in 300..399) {
-                    val location = conn.getHeaderField("Location") ?: return false
-                    currentUrl = URL(URL(currentUrl), location).toString()
-                    continue
-                }
-                if (code != HttpURLConnection.HTTP_OK) {
-                    return false
-                }
-                conn.inputStream.use { input ->
-                    FileOutputStream(destFile).use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                return true
-            } finally {
-                conn.disconnect()
-            }
-        }
-        return false
     }
 
     private fun showMoreMenu(anchor: View) {

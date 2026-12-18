@@ -128,6 +128,11 @@ object StaticAssetCache {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
                 return null
             }
+            // セッション切れによるログイン画面 HTML やエラーページを誤って CSS/JS としてキャッシュしない
+            val respContentType = conn.contentType?.lowercase() ?: ""
+            if (respContentType.contains("text/html")) {
+                return null
+            }
             conn.inputStream.use { inp ->
                 FileOutputStream(tmpFile).use { out ->
                     inp.copyTo(out, bufferSize = 16 * 1024)
@@ -171,6 +176,7 @@ object StaticAssetCache {
         }
     }
 
+    @Synchronized
     private fun trimCacheIfNeeded(dir: File) {
         val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".bin") } ?: return
         var total = files.sumOf { it.length() }
@@ -191,6 +197,7 @@ object StaticAssetCache {
         return dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
     }
 
+    @Synchronized
     fun clearCache(context: Context) {
         val dir = File(context.cacheDir, DIR_NAME)
         if (dir.exists()) {

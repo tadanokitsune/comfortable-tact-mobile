@@ -81,7 +81,7 @@ object PdfAutoCache {
         }
 
         val meta = downloadWithRedirect(startUrl, userAgent, destFile)
-        if (meta != null && destFile.exists() && destFile.length() > 4L) {
+        if (meta != null && isValidPdfFile(destFile)) {
             if (enabled) {
                 if (cachedFile.exists()) cachedFile.delete()
                 if (!destFile.renameTo(cachedFile)) {
@@ -132,6 +132,8 @@ object PdfAutoCache {
                         continue
                     }
                     if (code != HttpURLConnection.HTTP_OK) return null
+                    val respContentType = conn.contentType?.lowercase() ?: ""
+                    if (respContentType.contains("text/html")) return null
                     val etag = conn.getHeaderField("ETag") ?: ""
                     val lastMod = conn.getHeaderField("Last-Modified") ?: ""
                     val len = conn.contentLengthLong
@@ -168,6 +170,8 @@ object PdfAutoCache {
                         continue
                     }
                     if (code != HttpURLConnection.HTTP_OK) return null
+                    val respContentType = conn.contentType?.lowercase() ?: ""
+                    if (respContentType.contains("text/html")) return null
                     val etag = conn.getHeaderField("ETag") ?: ""
                     val lastMod = conn.getHeaderField("Last-Modified") ?: ""
                     val len = conn.contentLengthLong
@@ -187,6 +191,21 @@ object PdfAutoCache {
         }
     }
 
+    private fun isValidPdfFile(file: File): Boolean {
+        if (!file.exists() || file.length() < 5L) return false
+        return try {
+            val header = ByteArray(4)
+            file.inputStream().use { it.read(header) }
+            header[0] == '%'.code.toByte() &&
+                header[1] == 'P'.code.toByte() &&
+                header[2] == 'D'.code.toByte() &&
+                header[3] == 'F'.code.toByte()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @Synchronized
     private fun trimCacheIfNeeded(dir: File, prefs: android.content.SharedPreferences) {
         val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".pdf") } ?: return
         var total = files.sumOf { it.length() }
@@ -211,6 +230,7 @@ object PdfAutoCache {
         return dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
     }
 
+    @Synchronized
     fun clearCache(context: Context) {
         val dir = File(context.cacheDir, DIR_NAME)
         if (dir.exists()) {
