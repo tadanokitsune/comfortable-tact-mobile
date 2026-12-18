@@ -35,8 +35,20 @@ object StaticAssetCache {
         "/webdav/"
     )
 
-    private val CACHEABLE_EXTENSIONS = setOf(
-        "css", "js", "woff", "woff2", "ttf", "otf", "eot",
+    private val FULL_STATIC_DIRS = listOf(
+        "/library/",
+        "/webcomponents/",
+        "/portal/styles/",
+        "/portal/scripts/"
+    )
+
+    // 全パスで安全にキャッシュできるコード・スタイル・フォント拡張子
+    private val CODE_AND_FONT_EXTENSIONS = setOf(
+        "css", "js", "woff", "woff2", "ttf", "otf", "eot"
+    )
+
+    // /library/ 等の共通UIディレクトリ内でのみキャッシュする画像拡張子（小テスト問題画像等を誤キャッシュしないため）
+    private val UI_IMAGE_EXTENSIONS = setOf(
         "svg", "png", "gif", "jpg", "jpeg", "webp", "ico"
     )
 
@@ -56,7 +68,9 @@ object StaticAssetCache {
         return File(context.cacheDir, DIR_NAME).apply { mkdirs() }
     }
 
-    private fun shouldCache(uri: Uri): Boolean {
+    private fun shouldCache(request: WebResourceRequest): Boolean {
+        if (request.isForMainFrame) return false
+        val uri = request.url ?: return false
         val host = uri.host?.lowercase() ?: return false
         if (host != TACT_HOST) return false
         val path = uri.path ?: return false
@@ -65,7 +79,11 @@ object StaticAssetCache {
             return false
         }
         val ext = path.substringAfterLast('.', "").lowercase()
-        return ext in CACHEABLE_EXTENSIONS
+        if (ext in CODE_AND_FONT_EXTENSIONS) return true
+        if (ext in UI_IMAGE_EXTENSIONS && FULL_STATIC_DIRS.any { path.startsWith(it, ignoreCase = true) }) {
+            return true
+        }
+        return false
     }
 
     private fun guessMimeType(path: String): String {
@@ -99,8 +117,8 @@ object StaticAssetCache {
     fun interceptOrFetch(context: Context, request: WebResourceRequest?): WebResourceResponse? {
         if (request == null || !isEnabled(context)) return null
         if (!request.method.equals("GET", ignoreCase = true)) return null
+        if (!shouldCache(request)) return null
         val uri = request.url ?: return null
-        if (!shouldCache(uri)) return null
 
         val urlStr = uri.toString()
         val path = uri.path ?: ""
@@ -117,9 +135,9 @@ object StaticAssetCache {
             return buildResponse(cachedFile, mime, encoding)
         }
 
-        // 2. キャッシュミス時は取得してローカル保存
+        // 2. キャッシュミス時は取得してローカル保存（スレッド間で一時ファイル名が衝突しないように分離）
         var conn: HttpURLConnection? = null
-        val tmpFile = File(dir, "${key}_${now}.tmp")
+        val tmpFile = File(dir, "${key}_${Thread.currentThread().id}_${System.nanoTime()}.tmp")
         return try {
             conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -187,6 +205,12 @@ object StaticAssetCache {
 
     @Synchronized
     private fun trimCacheIfNeeded(dir: File) {
+        val now = System.currentTimeMillis()
+        dir.listFiles()?.forEach { f ->
+            if (f.isFile && f.name.endsWith(".tmp") && now - f.lastModified() > 10L * 60L * 1000L) {
+                f.delete()
+            }
+        }
         val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".bin") } ?: return
         var total = files.sumOf { it.length() }
         if (total <= MAX_CACHE_BYTES) return

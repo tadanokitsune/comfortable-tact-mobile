@@ -74,7 +74,7 @@ object PdfAutoCache {
 
         // 2. 新規取得または差し替え検知時 → ダウンロード
         val destFile = if (enabled) {
-            File(dir, "${key}_${System.currentTimeMillis()}.tmp")
+            File(dir, "${key}_${Thread.currentThread().id}_${System.nanoTime()}.tmp")
         } else {
             val previewDir = File(context.cacheDir, "pdf_preview").apply { mkdirs() }
             File(previewDir, "preview_${System.currentTimeMillis()}.pdf")
@@ -207,6 +207,12 @@ object PdfAutoCache {
 
     @Synchronized
     private fun trimCacheIfNeeded(dir: File, prefs: android.content.SharedPreferences) {
+        val now = System.currentTimeMillis()
+        dir.listFiles()?.forEach { f ->
+            if (f.isFile && f.name.endsWith(".tmp") && now - f.lastModified() > 10L * 60L * 1000L) {
+                f.delete()
+            }
+        }
         val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".pdf") } ?: return
         var total = files.sumOf { it.length() }
         if (total <= MAX_CACHE_BYTES) return

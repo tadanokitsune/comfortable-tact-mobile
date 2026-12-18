@@ -2986,7 +2986,6 @@ html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([clas
   .Mrphs-siteHierarchy,
   html.ctm-page-dark .Mrphs-siteHierarchy {
     max-width: calc(100vw - 150px) !important;
-    width: calc(100vw - 150px) !important;
     overflow: hidden !important;
     background-color: transparent !important;
     box-sizing: border-box !important;
