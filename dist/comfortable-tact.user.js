@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Comfortable TACT Mobile
 // @namespace    https://tact.ac.thers.ac.jp/
-// @version      1.3.2
+// @version      1.3.3
 // @description  東海国立大学機構 TACT のモバイル表示向けに、科目一覧の締切色付けと課題・小テスト一覧を追加します。
 // @match        https://tact.ac.thers.ac.jp/*
 // @updateURL    https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
@@ -31,7 +31,7 @@
   // =========================================================
   // 定数・設定
   // =========================================================
-  const SCRIPT_VERSION = "1.3.2";
+  const SCRIPT_VERSION = "1.3.3";
   const GITHUB_LATEST_RELEASE_API =
     "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
   const REMOTE_NOTICE_URL =
@@ -56,6 +56,17 @@
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.3.3",
+      date: "2026/12/18",
+      title: "高速・省データキャッシュ搭載＆低速回線・モバイル表示の改善を行いました",
+      items: [
+        "TACT の共通ファイル（CSS・JS・アイコンフォント等）と一度開いた PDF 資料を自動で一時キャッシュする「⚡ 高速・省データキャッシュ」を搭載しました（☆お気に入り保存とは別管理で、設定タブから使用量確認・削除・ON/OFF が可能です）。",
+        "低速回線やモバイル通信時にページ本体の表示を優先するよう通信タイミングを最適化し、不要な再取得を抑えました。",
+        "スマホ表示で科目名が長いときに「…」で省略し、右側の「講義サイト一覧」ボタンが隠れないように修正しました。ダークモード時の学士帽・ベルアイコンの色も統一しました。",
+        "Android 版のアプリ内アップデートおよび WebView のセキュリティ保護設定を強化しました。",
+      ],
+    },
     {
       version: "1.3.2",
       date: "2026/12/17",

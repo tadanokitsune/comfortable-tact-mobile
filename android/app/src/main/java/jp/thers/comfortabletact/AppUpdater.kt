@@ -22,6 +22,21 @@ object AppUpdater {
 
     private const val LATEST_RELEASE_API =
         "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest"
+    private const val ALLOWED_DOWNLOAD_PREFIX =
+        "https://github.com/tadanokitsune/comfortable-tact-mobile/releases/"
+    private const val OFFICIAL_FALLBACK_APK_URL =
+        "https://github.com/tadanokitsune/comfortable-tact-mobile/releases/latest/download/comfortable-tact-mobile.apk"
+    private val ALLOWED_REDIRECT_HOSTS = setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
+    )
+
+    @Volatile
+    private var verifiedDownloadUrl: String = ""
+
+    @Volatile
+    private var verifiedLatestVersion: String = ""
 
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -103,15 +118,21 @@ object AppUpdater {
                         }
                     }
 
+                    val isOfficialAssetUrl = apkUrl.startsWith(ALLOWED_DOWNLOAD_PREFIX)
                     val hasUpdate = tagName.isNotEmpty() &&
-                        apkUrl.isNotEmpty() &&
+                        isOfficialAssetUrl &&
                         isNewerVersion(tagName, currentVersion)
+
+                    if (hasUpdate) {
+                        verifiedDownloadUrl = apkUrl
+                        verifiedLatestVersion = tagName
+                    }
 
                     UpdateInfo(
                         hasUpdate = hasUpdate,
                         currentVersion = currentVersion,
                         latestVersion = tagName,
-                        downloadUrl = apkUrl,
+                        downloadUrl = if (isOfficialAssetUrl) apkUrl else "",
                         releaseNotes = notes
                     )
                 }
@@ -130,10 +151,14 @@ object AppUpdater {
     }
 
     /**
-     * APK を一時キャッシュへダウンロードし、完了後に Android のインストーラを起動します。
+     * ネイティブ側で検証済みの公式 GitHub Releases URL のみを使用して APK を取得し、インストーラを起動します。
      */
-    fun downloadAndInstall(activity: Activity, downloadUrl: String, version: String) {
-        if (downloadUrl.isBlank()) return
+    fun downloadAndInstallVerified(activity: Activity) {
+        val targetUrl = verifiedDownloadUrl.takeIf { it.startsWith(ALLOWED_DOWNLOAD_PREFIX) }
+            ?: OFFICIAL_FALLBACK_APK_URL
+        val safeVersion = verifiedLatestVersion
+            .replace(Regex("[^0-9A-Za-z._-]"), "")
+            .ifBlank { "latest" }
 
         // Android 8+ で「不明なアプリのインストール」権限がオフなら設定画面へ案内
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -157,8 +182,9 @@ object AppUpdater {
             return
         }
 
+        val label = if (safeVersion == "latest") "最新版" else "v$safeVersion"
         activity.runOnUiThread {
-            Toast.makeText(activity, "v$version をダウンロード中...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, "$label をダウンロード中...", Toast.LENGTH_SHORT).show()
         }
 
         executor.execute {
@@ -166,9 +192,9 @@ object AppUpdater {
                 val updatesDir = File(activity.cacheDir, "updates").apply { mkdirs() }
                 // 古い APK キャッシュを掃除
                 updatesDir.listFiles()?.forEach { it.delete() }
-                val apkFile = File(updatesDir, "comfortable-tact-v$version.apk")
+                val apkFile = File(updatesDir, "comfortable-tact-$safeVersion.apk")
 
-                val ok = downloadFileWithRedirect(downloadUrl, apkFile)
+                val ok = downloadFileWithRedirect(targetUrl, apkFile)
                 if (!ok || !apkFile.exists() || apkFile.length() == 0L) {
                     activity.runOnUiThread {
                         Toast.makeText(activity, "APK のダウンロードに失敗しました", Toast.LENGTH_LONG).show()
@@ -204,9 +230,15 @@ object AppUpdater {
     }
 
     private fun downloadFileWithRedirect(startUrl: String, destFile: File): Boolean {
+        if (!startUrl.startsWith(ALLOWED_DOWNLOAD_PREFIX)) return false
         var currentUrl = startUrl
         for (i in 0 until 8) {
-            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+            val parsed = URL(currentUrl)
+            val host = parsed.host?.lowercase() ?: return false
+            if (!parsed.protocol.equals("https", ignoreCase = true) || host !in ALLOWED_REDIRECT_HOSTS) {
+                return false
+            }
+            val conn = (parsed.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 20_000
                 readTimeout = 60_000

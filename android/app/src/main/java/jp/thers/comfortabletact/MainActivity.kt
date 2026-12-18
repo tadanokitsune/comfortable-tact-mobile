@@ -296,7 +296,9 @@ class MainActivity : AppCompatActivity() {
         settings.loadWithOverviewMode = true
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        settings.allowFileAccess = false
+        settings.allowContentAccess = true
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
         // JS からネイティブ通知スケジューラを呼び出すブリッジを登録
         webView.addJavascriptInterface(AndroidTactBridge(), "AndroidTactBridge")
@@ -954,7 +956,8 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun downloadAndInstallUpdate(downloadUrl: String, version: String) {
-            AppUpdater.downloadAndInstall(this@MainActivity, downloadUrl, version)
+            // セキュリティ保護: JS からの任意 URL 文字列は使用せず、ネイティブ側で検証済みの公式リリース URL のみ使用する
+            AppUpdater.downloadAndInstallVerified(this@MainActivity)
         }
 
         @JavascriptInterface

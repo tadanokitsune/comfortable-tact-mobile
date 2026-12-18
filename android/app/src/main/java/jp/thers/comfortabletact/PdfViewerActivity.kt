@@ -117,6 +117,7 @@ class PdfViewerActivity : AppCompatActivity() {
         settings.displayZoomControls = false
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
+        settings.allowFileAccess = false
 
         pdfWebView.addJavascriptInterface(PdfViewerBridge(), "PdfViewerBridge")
 

@@ -11,8 +11,8 @@ android {
         applicationId = "jp.thers.comfortabletact"
         minSdk = 24
         targetSdk = 35
-        versionCode = 36
-        versionName = "1.3.2"
+        versionCode = 37
+        versionName = "1.3.3"
     }
 
     signingConfigs {
@@ -24,6 +24,9 @@ android {
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD").takeIf { !it.isNullOrBlank() } ?: "comfortabletact"
                 keyAlias = System.getenv("ANDROID_KEY_ALIAS").takeIf { !it.isNullOrBlank() } ?: "comfortabletact"
                 keyPassword = System.getenv("ANDROID_KEY_PASSWORD").takeIf { !it.isNullOrBlank() } ?: "comfortabletact"
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
