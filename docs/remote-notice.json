@@ -1,15 +1,15 @@
 {
   "notices": [
     {
-      "id": "sample-notice-001",
-      "active": false,
+      "id": "2026-12-20-android-play-protect-guide",
+      "active": true,
       "level": "info",
-      "platform": "all",
+      "platform": "android",
       "maxVersion": "",
-      "title": "お知らせサンプル（active を true にすると全ユーザーに表示されます）",
-      "body": "緊急メンテナンスやアップデートのお願いなどを、アプリ更新なしでここから配信できます。",
-      "linkText": "",
-      "linkUrl": ""
+      "title": "アップデート時の「有害なアプリのブロック」表示について",
+      "body": "アプリ更新時に Google Play プロテクトから「有害な可能性があるアプリ」と表示され、「OK」ボタンしか見当たらず進めない場合があります。\n\nこれは Play ストア外で個人配布しているアプリに対して出る自動警告で、危険な動作は一切ありません（ソースコードもすべて GitHub で公開しています）。\n\n【インストール・更新の手順】\n1. 警告画面の「OK」は押さず、「詳細（詳細情報）」をタップ\n2. 表示された「インストールする」をタップすると正常に更新できます",
+      "linkText": "ソースコードを確認する（GitHub） →",
+      "linkUrl": "https://github.com/tadanokitsune/comfortable-tact-mobile"
     }
   ]
 }
