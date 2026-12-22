@@ -423,6 +423,12 @@
       } catch (_) {
       }
     }
+    if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setLiquidGlassEnabled === "function") {
+      try {
+        window.AndroidTactBridge.setLiquidGlassEnabled(isGlass);
+      } catch (_) {
+      }
+    }
 
     const fab = document.getElementById("ctm-fab");
     if (fab) {
@@ -447,6 +453,11 @@
     if (glassModal) {
       glassModal.classList.toggle("ctm-glass", isGlass);
       glassModal.classList.toggle("ctm-dark", isDark);
+    }
+    const inlinePdfSheet = document.getElementById("ctm-inline-pdf-sheet");
+    if (inlinePdfSheet) {
+      inlinePdfSheet.classList.toggle("ctm-glass", isGlass);
+      inlinePdfSheet.classList.toggle("ctm-dark", isDark);
     }
     const iosUpdateModal = document.getElementById("ctm-ios-update-modal");
     if (iosUpdateModal) {
@@ -2075,6 +2086,22 @@
         return JSON.stringify(loadMeta());
       },
       openById(id) {
+        if (state.notifySettings && state.notifySettings.tactPdfInSheet) {
+          const item = loadMeta().find((it) => it.id === id);
+          const fileName = (item && item.fileName) || "document.pdf";
+          getBlob(id).then((blob) => {
+            if (!blob) {
+              window.alert("PDF データが見つかりませんでした（Safari の自動整理で消去された可能性があります）。");
+              return;
+            }
+            const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
+            toggleSheet(false);
+            openTactInlinePdfSheet({ blob: pdfBlob, fileName, fromMenu: true });
+          }).catch(() => {
+            window.alert("PDF を開けませんでした。");
+          });
+          return;
+        }
         // iOS Safari のポップアップブロックを避けるため同期フレーム内で先にタブを確保
         const popup = window.open("", "_blank");
         getBlob(id).then((blob) => {
@@ -3170,6 +3197,41 @@
       );
     }
 
+    // 0.8. TACT 内でも PDF をスライド式シートで開く設定（Android / iOS 両対応）
+    {
+      let pdfInSheetEnabled = Boolean(state.notifySettings.tactPdfInSheet);
+      if (window.AndroidTactBridge && typeof window.AndroidTactBridge.isTactPdfInSheetEnabled === "function") {
+        try {
+          pdfInSheetEnabled = Boolean(window.AndroidTactBridge.isTactPdfInSheetEnabled());
+        } catch (_) {
+        }
+      }
+      const pdfSheetCard = document.createElement("div");
+      pdfSheetCard.className = "ctm-settings-card";
+      pdfSheetCard.innerHTML = `
+        <div class="ctm-settings-row">
+          <div>
+            <p class="ctm-settings-title">📄 TACT 内でも PDF をシートで開く</p>
+            <p class="ctm-settings-desc">オンにすると、TACT の講義資料や保存資料も下のスライド式シートで開きます（シート右上から${window.AndroidTactBridge ? "全画面" : "別タブ"}にも切替可能）。</p>
+          </div>
+          <input type="checkbox" class="ctm-check" id="ctm-tact-pdf-sheet-toggle" ${pdfInSheetEnabled ? "checked" : ""} />
+        </div>
+      `;
+      container.appendChild(pdfSheetCard);
+
+      pdfSheetCard.querySelector("#ctm-tact-pdf-sheet-toggle").addEventListener("change", (e) => {
+        const checked = Boolean(e.target.checked);
+        state.notifySettings.tactPdfInSheet = checked;
+        saveNotifySettings();
+        if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setTactPdfInSheetEnabled === "function") {
+          try {
+            window.AndroidTactBridge.setTactPdfInSheetEnabled(checked);
+          } catch (_) {
+          }
+        }
+      });
+    }
+
     // Android アプリ以外の環境（iOS / Userscript 版）では通知設定は省略し、iOS 用アップデート案内を表示
     if (!window.AndroidTactBridge) {
       const hasNew = Boolean(state.updateInfo && state.updateInfo.hasUpdate);
@@ -3387,34 +3449,6 @@
         // 無視
       }
     });
-
-    // 4.4. TACT 内でも PDF をスライド式シートで開く設定（Android 専用）
-    if (typeof window.AndroidTactBridge.isTactPdfInSheetEnabled === "function") {
-      let pdfInSheetEnabled = false;
-      try {
-        pdfInSheetEnabled = Boolean(window.AndroidTactBridge.isTactPdfInSheetEnabled());
-      } catch (_) {
-      }
-      const pdfSheetCard = document.createElement("div");
-      pdfSheetCard.className = "ctm-settings-card";
-      pdfSheetCard.innerHTML = `
-        <div class="ctm-settings-row">
-          <div>
-            <p class="ctm-settings-title">📄 TACT 内でも PDF をシートで開く</p>
-            <p class="ctm-settings-desc">オンにすると、TACT の講義資料や保存資料も下のスライド式シートで開きます（シート右上から全画面にも切替可能）。</p>
-          </div>
-          <input type="checkbox" class="ctm-check" id="ctm-tact-pdf-sheet-toggle" ${pdfInSheetEnabled ? "checked" : ""} />
-        </div>
-      `;
-      container.appendChild(pdfSheetCard);
-
-      pdfSheetCard.querySelector("#ctm-tact-pdf-sheet-toggle").addEventListener("change", (e) => {
-        try {
-          window.AndroidTactBridge.setTactPdfInSheetEnabled(e.target.checked);
-        } catch (_) {
-        }
-      });
-    }
 
     // 4.5. 高速・省データキャッシュ設定カード（Android 専用）
     if (typeof window.AndroidTactBridge.isDataSaverCacheEnabled === "function") {
@@ -3750,6 +3784,7 @@
         node.id === "ctm-fab" ||
         node.id === "ctm-backdrop" ||
         node.id === "ctm-sheet" ||
+        node.id === "ctm-inline-pdf-sheet" ||
         node.id === "ctm-news-backdrop" ||
         node.id === "ctm-glass-backdrop" ||
         node.id === "ctm-ios-update-backdrop" ||
@@ -3761,7 +3796,7 @@
         node.classList?.contains("ctm-ae3-li") ||
         node.classList?.contains("ctm-course-badge") ||
         node.classList?.contains("ctm-star-btn") ||
-        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop")
+        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-inline-pdf-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop")
       );
     };
     const observer = new MutationObserver((mutations) => {
@@ -4814,6 +4849,10 @@
     }
     observeCourseDrawer();
     maybeShowNewsAfterUpdate();
+    window.__CTM_REOPEN_MENU__ = () => {
+      toggleSheet(true);
+    };
+    setupIosTactPdfLinkInterceptor();
 
     // 低速回線時にページ本体の表示と帯域を奪い合わないよう、重い API 同期はページ読み込み完了後に開始
     let apiStarted = false;
@@ -4864,6 +4903,243 @@
       // 画像等が極端に遅い場合でも 3 秒後には開始するフェイルセーフ
       setTimeout(startBackgroundFetches, 3000);
     }
+  }
+
+  // =========================================================
+  // TACT 内スライド式 PDF シート（iOS Safari / Userscript 用・Liquid Glass 対応）
+  // =========================================================
+  let inlinePdfController = null;
+
+  function ensureTactInlinePdfSheet() {
+    if (inlinePdfController) return inlinePdfController;
+
+    const sheet = document.createElement("div");
+    sheet.id = "ctm-inline-pdf-sheet";
+    sheet.innerHTML = `
+      <div class="ctm-inline-pdf-handle" id="ctm-inline-pdf-handle">
+        <div class="ctm-inline-pdf-handle-bar"></div>
+      </div>
+      <div class="ctm-inline-pdf-header">
+        <div class="ctm-inline-pdf-title-wrap">
+          <div class="ctm-inline-pdf-title" id="ctm-inline-pdf-title">PDF 資料</div>
+          <div class="ctm-inline-pdf-page" id="ctm-inline-pdf-page"></div>
+        </div>
+        <button type="button" class="ctm-inline-pdf-btn" id="ctm-inline-pdf-newtab">別タブ</button>
+        <button type="button" class="ctm-inline-pdf-btn" id="ctm-inline-pdf-close">✕</button>
+      </div>
+      <div class="ctm-inline-pdf-zoombar">
+        <button type="button" class="ctm-inline-pdf-zbtn" id="ctm-inline-pdf-zout">−</button>
+        <span class="ctm-inline-pdf-zlabel" id="ctm-inline-pdf-zlabel">100%</span>
+        <button type="button" class="ctm-inline-pdf-zbtn" id="ctm-inline-pdf-zin">＋</button>
+      </div>
+      <div class="ctm-inline-pdf-pages" id="ctm-inline-pdf-pages"></div>
+    `;
+    document.body.appendChild(sheet);
+
+    const handle = sheet.querySelector("#ctm-inline-pdf-handle");
+    const titleEl = sheet.querySelector("#ctm-inline-pdf-title");
+    const pageEl = sheet.querySelector("#ctm-inline-pdf-page");
+    const newTabBtn = sheet.querySelector("#ctm-inline-pdf-newtab");
+    const closeBtn = sheet.querySelector("#ctm-inline-pdf-close");
+    const zOutBtn = sheet.querySelector("#ctm-inline-pdf-zout");
+    const zInBtn = sheet.querySelector("#ctm-inline-pdf-zin");
+    const zLabel = sheet.querySelector("#ctm-inline-pdf-zlabel");
+    const pagesEl = sheet.querySelector("#ctm-inline-pdf-pages");
+
+    let currentPdfDoc = null;
+    let currentFallbackUrl = "";
+    let currentBlobUrl = null;
+    let openedFromMenu = false;
+    let zoomScale = 1.0;
+    let renderToken = 0;
+    let lastHeightPx = 0;
+
+    function close(returnToMenu) {
+      const shouldReturn = Boolean(returnToMenu && openedFromMenu);
+      openedFromMenu = false;
+      sheet.classList.remove("ctm-open");
+      if (shouldReturn) {
+        toggleSheet(true);
+      }
+    }
+
+    async function renderPages() {
+      if (!currentPdfDoc) return;
+      const myToken = ++renderToken;
+      zLabel.textContent = `${Math.round(zoomScale * 100)}%`;
+      pagesEl.innerHTML = "";
+      const total = currentPdfDoc.numPages;
+      pageEl.textContent = `全 ${total} ページ`;
+      const availWidth = Math.max(240, (pagesEl.clientWidth || window.innerWidth) - 20);
+      const dpr = Math.min(window.devicePixelRatio || 2, 2.5);
+
+      for (let p = 1; p <= total; p++) {
+        if (myToken !== renderToken) return;
+        const page = await currentPdfDoc.getPage(p);
+        if (myToken !== renderToken) return;
+        const baseVp = page.getViewport({ scale: 1.0 });
+        const fitScale = (availWidth / baseVp.width) * zoomScale;
+        const renderVp = page.getViewport({ scale: fitScale * dpr });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.floor(renderVp.width));
+        canvas.height = Math.max(1, Math.floor(renderVp.height));
+        canvas.style.width = `${Math.round(baseVp.width * fitScale)}px`;
+        canvas.style.height = `${Math.round(baseVp.height * fitScale)}px`;
+        pagesEl.appendChild(canvas);
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
+      }
+    }
+
+    async function open({ blob, url, fileName, fromMenu }) {
+      openedFromMenu = Boolean(fromMenu);
+      closeBtn.textContent = openedFromMenu ? "↩" : "✕";
+      closeBtn.setAttribute("aria-label", openedFromMenu ? "メニューに戻る" : "閉じる");
+      titleEl.textContent = fileName || "document.pdf";
+      pageEl.textContent = "読み込み中...";
+      zoomScale = 1.0;
+
+      const vh = window.innerHeight || document.documentElement.clientHeight || 700;
+      const maxRatio = resolveSheetMaxHeightRatio();
+      const targetH = lastHeightPx > 0
+        ? Math.max(vh * 0.24, Math.min(vh * maxRatio, lastHeightPx))
+        : Math.round(vh * 0.62);
+      sheet.style.height = `${Math.round(targetH)}px`;
+      sheet.classList.add("ctm-open");
+      applyTheme();
+
+      pagesEl.innerHTML = '<div class="ctm-inline-pdf-status">PDF を読み込んでいます...</div>';
+
+      if (currentBlobUrl) {
+        try { URL.revokeObjectURL(currentBlobUrl); } catch (_) {}
+        currentBlobUrl = null;
+      }
+      currentFallbackUrl = url || "";
+
+      try {
+        let targetBlob = blob;
+        if (!targetBlob && url) {
+          const res = await fetch(url, { credentials: "include" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          targetBlob = await res.blob();
+        }
+        if (!targetBlob) throw new Error("PDF データがありません");
+        const pdfBlob = targetBlob.type === "application/pdf"
+          ? targetBlob
+          : new Blob([targetBlob], { type: "application/pdf" });
+        currentBlobUrl = URL.createObjectURL(pdfBlob);
+        if (!currentFallbackUrl) currentFallbackUrl = currentBlobUrl;
+
+        const pdfjsLib = await loadPdfJsForAe3();
+        const buf = await pdfBlob.arrayBuffer();
+        currentPdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+        await renderPages();
+      } catch (_) {
+        pageEl.textContent = "";
+        const linkHref = currentFallbackUrl || currentBlobUrl || "#";
+        pagesEl.innerHTML =
+          '<div class="ctm-inline-pdf-status">シート内表示に失敗しました。<br>' +
+          '<a href="' + linkHref + '" target="_blank" rel="noopener" style="color:#3b82f6;font-weight:700;">別タブで PDF を開く</a></div>';
+      }
+    }
+
+    // 上部ハンドルドラッグで高さ調整（下まで下げると閉じる）
+    let dragStartY = 0;
+    let dragStartH = 0;
+    let dragging = false;
+
+    const onStart = (clientY) => {
+      dragging = true;
+      dragStartY = clientY;
+      dragStartH = sheet.getBoundingClientRect().height;
+      sheet.classList.add("ctm-sheet-dragging");
+    };
+    const onMove = (clientY) => {
+      if (!dragging) return;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 700;
+      const maxH = Math.round(vh * resolveSheetMaxHeightRatio());
+      const nextH = Math.max(72, Math.min(maxH, dragStartH - (clientY - dragStartY)));
+      sheet.style.height = `${Math.round(nextH)}px`;
+    };
+    const onEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      sheet.classList.remove("ctm-sheet-dragging");
+      const vh = window.innerHeight || document.documentElement.clientHeight || 700;
+      const maxH = Math.round(vh * resolveSheetMaxHeightRatio());
+      const curH = sheet.getBoundingClientRect().height;
+      if (curH < vh * 0.18) {
+        close(false);
+      } else {
+        const clamped = Math.max(Math.round(vh * 0.22), Math.min(maxH, Math.round(curH)));
+        sheet.style.height = `${clamped}px`;
+        lastHeightPx = clamped;
+      }
+    };
+
+    handle.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches.length === 1) {
+        e.preventDefault();
+        onStart(e.touches[0].clientY);
+      }
+    }, { passive: false });
+    handle.addEventListener("touchmove", (e) => {
+      if (dragging && e.touches && e.touches.length === 1) {
+        e.preventDefault();
+        onMove(e.touches[0].clientY);
+      }
+    }, { passive: false });
+    handle.addEventListener("touchend", onEnd);
+    handle.addEventListener("touchcancel", onEnd);
+
+    closeBtn.addEventListener("click", () => close(true));
+    newTabBtn.addEventListener("click", () => {
+      const target = currentFallbackUrl || currentBlobUrl;
+      if (target) {
+        window.open(target, "_blank", "noopener");
+      }
+    });
+    zOutBtn.addEventListener("click", () => {
+      zoomScale = Math.max(0.6, +(zoomScale - 0.2).toFixed(2));
+      renderPages();
+    });
+    zInBtn.addEventListener("click", () => {
+      zoomScale = Math.min(2.6, +(zoomScale + 0.2).toFixed(2));
+      renderPages();
+    });
+
+    inlinePdfController = { open, close };
+    return inlinePdfController;
+  }
+
+  function openTactInlinePdfSheet(opts) {
+    ensureTactInlinePdfSheet().open(opts);
+  }
+
+  function setupIosTactPdfLinkInterceptor() {
+    if (window.AndroidTactBridge) return;
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (!state.notifySettings || !state.notifySettings.tactPdfInSheet) return;
+        const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+        if (!a) return;
+        if (a.closest("#ctm-sheet, #ctm-inline-pdf-sheet, #ctm-news-backdrop")) return;
+        let parsed;
+        try {
+          parsed = new URL(a.href, location.href);
+        } catch (_) {
+          return;
+        }
+        if (parsed.origin !== location.origin) return;
+        if (!/\.pdf$/i.test(parsed.pathname || "")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const fileName = decodeURIComponent((parsed.pathname.split("/").pop() || "document.pdf"));
+        openTactInlinePdfSheet({ url: parsed.href, fileName, fromMenu: false });
+      },
+      true
+    );
   }
 
   // =========================================================

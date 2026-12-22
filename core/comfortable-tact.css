@@ -3040,3 +3040,222 @@ html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([clas
     z-index: 2 !important;
   }
 }
+
+/* =========================================================
+   TACT 内スライド式 PDF シート（iOS Safari / Userscript 用・Liquid Glass 対応）
+   ========================================================= */
+#ctm-inline-pdf-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62vh;
+  max-height: 99vh;
+  z-index: 2147483638;
+  display: none;
+  flex-direction: column;
+  background: #ffffff;
+  color: #0f172a;
+  border-top: 1px solid #cbd5e1;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.24);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+}
+
+#ctm-inline-pdf-sheet.ctm-open {
+  display: flex;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark {
+  background: #181d27;
+  color: #f1f5f9;
+  border-top-color: #334155;
+}
+
+#ctm-inline-pdf-sheet.ctm-glass {
+  background: rgba(248, 250, 252, 0.78) !important;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-top: 1.2px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 -12px 34px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+#ctm-inline-pdf-sheet.ctm-glass.ctm-dark {
+  background: rgba(15, 23, 42, 0.76) !important;
+  border-top: 1.2px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.ctm-inline-pdf-handle {
+  flex: 0 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.ctm-inline-pdf-handle-bar {
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: #94a3b8;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-handle-bar {
+  background: #64748b;
+}
+
+#ctm-inline-pdf-sheet.ctm-glass .ctm-inline-pdf-handle-bar {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+#ctm-inline-pdf-sheet.ctm-glass.ctm-dark .ctm-inline-pdf-handle-bar {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.ctm-inline-pdf-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-header {
+  border-bottom-color: #2d3748;
+}
+
+#ctm-inline-pdf-sheet.ctm-glass .ctm-inline-pdf-header {
+  border-bottom-color: rgba(15, 23, 42, 0.12);
+}
+
+#ctm-inline-pdf-sheet.ctm-glass.ctm-dark .ctm-inline-pdf-header {
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+
+.ctm-inline-pdf-title-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ctm-inline-pdf-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctm-inline-pdf-page {
+  font-size: 11px;
+  color: #64748b;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-page {
+  color: #94a3b8;
+}
+
+.ctm-inline-pdf-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: #1e293b;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-btn {
+  background: #263042;
+  color: #f1f5f9;
+}
+
+#ctm-inline-pdf-sheet.ctm-glass .ctm-inline-pdf-btn {
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+#ctm-inline-pdf-sheet.ctm-glass.ctm-dark .ctm-inline-pdf-btn {
+  background: rgba(51, 65, 85, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.ctm-inline-pdf-zoombar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgba(241, 245, 249, 0.85);
+  border-bottom: 1px solid #e2e8f0;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-zoombar {
+  background: rgba(17, 24, 39, 0.72);
+  border-bottom-color: #2d3748;
+}
+
+.ctm-inline-pdf-zbtn {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 12px;
+  cursor: pointer;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-zbtn {
+  background: #263042;
+  color: #f1f5f9;
+  border-color: #475569;
+}
+
+.ctm-inline-pdf-zlabel {
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 44px;
+  text-align: center;
+}
+
+.ctm-inline-pdf-pages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: rgba(229, 231, 235, 0.78);
+  padding: 10px 8px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-pages {
+  background: rgba(17, 24, 39, 0.7);
+}
+
+.ctm-inline-pdf-pages canvas {
+  display: block;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+.ctm-inline-pdf-status {
+  font-size: 13px;
+  color: #475569;
+  padding: 24px 12px;
+  text-align: center;
+}
+
+#ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-status {
+  color: #94a3b8;
+}

@@ -61,6 +61,7 @@ class Ae3PdfSheetController(
     private val onBackToTact: () -> Unit,
     private val onRequestLocalPdfPick: () -> Unit,
     private val onRequestOpenFullscreen: (localPath: String, pdfUrl: String, fileName: String, folderName: String) -> Unit,
+    private val onReturnToMenu: () -> Unit,
     private val onSheetVisibilityChanged: (Boolean) -> Unit
 ) {
 
@@ -70,6 +71,8 @@ class Ae3PdfSheetController(
     private var isAe3Active = false
     private var isSheetVisible = false
     private var isDarkMode = false
+    private var isLiquidGlass = false
+    private var openedFromMenu = false
     private var isPdfWebViewInitialized = false
 
     // 端末ごとのシート高さ上限（0 = 画面比率に応じて自動、80〜99 = 指定パーセント）
@@ -135,7 +138,11 @@ class Ae3PdfSheetController(
             showPickerView()
         }
         btnClose.setOnClickListener {
+            val shouldReturnToMenu = openedFromMenu && !isAe3Active
             closeSheet()
+            if (shouldReturnToMenu) {
+                onReturnToMenu()
+            }
         }
         btnPickLocalPdf.setOnClickListener {
             onRequestLocalPdfPick()
@@ -260,6 +267,8 @@ class Ae3PdfSheetController(
         btnBackToTact.visibility = if (isAe3Active) View.VISIBLE else View.GONE
         val showingPdf = pdfViewerWrap.visibility == View.VISIBLE
         btnOpenFullscreen.visibility = if (!isAe3Active && showingPdf) View.VISIBLE else View.GONE
+        // TACT の資料メニューから開いた場合は「↩」でメニューへ戻れるようにする
+        btnClose.text = if (!isAe3Active && openedFromMenu) "↩" else "✕"
     }
 
     private fun ensureSheetShown() {
@@ -286,6 +295,7 @@ class Ae3PdfSheetController(
 
     fun openSheet() {
         if (!isAe3Active) return
+        openedFromMenu = false
         ensureSheetShown()
         syncHeaderModeButtons()
 
@@ -301,7 +311,8 @@ class Ae3PdfSheetController(
     /**
      * TACT 内からオフライン保存資料を直接シートで開く
      */
-    fun openFavoritePdfInSheet(fav: FavoritePdfStore.FavoritePdf) {
+    fun openFavoritePdfInSheet(fav: FavoritePdfStore.FavoritePdf, fromMenu: Boolean = true) {
+        openedFromMenu = fromMenu
         ensureSheetShown()
         currentPdfUrl = fav.sourceUrl
         currentPdfFolder = fav.folderName
@@ -312,6 +323,7 @@ class Ae3PdfSheetController(
      * TACT 内からオンライン PDF URL を直接シートで開く（保存済み・自動キャッシュ優先）
      */
     fun openRemotePdfInSheet(pdfUrl: String, fileName: String, userAgent: String, folderName: String) {
+        openedFromMenu = false
         ensureSheetShown()
         currentPdfUrl = pdfUrl
         currentPdfFolder = folderName
@@ -360,6 +372,7 @@ class Ae3PdfSheetController(
     fun closeSheet() {
         if (!isSheetVisible) return
         isSheetVisible = false
+        openedFromMenu = false
         sheetContainer.visibility = View.GONE
         if (isAe3Active) {
             fabButton.visibility = View.VISIBLE
@@ -367,31 +380,55 @@ class Ae3PdfSheetController(
         onSheetVisibilityChanged(false)
     }
 
-    fun applyTheme(isDark: Boolean) {
+    fun applyTheme(isDark: Boolean, isGlass: Boolean = isLiquidGlass) {
         isDarkMode = isDark
+        isLiquidGlass = isGlass
 
         // フローティングボタン
         fabButton.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 999f * density
-            setColor(if (isDark) Color.parseColor("#1E3A8A") else Color.parseColor("#002C76"))
-            setStroke(dp(1f).coerceAtLeast(1), Color.parseColor("#60A5FA"))
+            if (isGlass) {
+                setColor(if (isDark) Color.parseColor("#C81E3A8A") else Color.parseColor("#D8002C76"))
+                setStroke(dp(1.2f).coerceAtLeast(1), Color.parseColor("#99FFFFFF"))
+            } else {
+                setColor(if (isDark) Color.parseColor("#1E3A8A") else Color.parseColor("#002C76"))
+                setStroke(dp(1f).coerceAtLeast(1), Color.parseColor("#60A5FA"))
+            }
         }
 
-        // シート背景（上だけ角丸）
-        val r = 18f * density
+        // シート背景（上だけ角丸・Liquid Glass 時は半透明ガラス＋白ハイライト枠線）
+        val r = 20f * density
         sheetContainer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setColor(if (isDark) Color.parseColor("#181D27") else Color.parseColor("#FFFFFF"))
-            setStroke(dp(1f).coerceAtLeast(1), if (isDark) Color.parseColor("#334155") else Color.parseColor("#CBD5E1"))
+            if (isGlass) {
+                setColor(if (isDark) Color.parseColor("#D60F172A") else Color.parseColor("#DCF8FAFC"))
+                setStroke(
+                    dp(1.2f).coerceAtLeast(1),
+                    if (isDark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#B3FFFFFF")
+                )
+            } else {
+                setColor(if (isDark) Color.parseColor("#181D27") else Color.parseColor("#FFFFFF"))
+                setStroke(
+                    dp(1f).coerceAtLeast(1),
+                    if (isDark) Color.parseColor("#334155") else Color.parseColor("#CBD5E1")
+                )
+            }
         }
 
         // ハンドルバー
         handleBar.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 999f * density
-            setColor(if (isDark) Color.parseColor("#64748B") else Color.parseColor("#94A3B8"))
+            setColor(
+                when {
+                    isGlass && isDark -> Color.parseColor("#80FFFFFF")
+                    isGlass -> Color.parseColor("#660F172A")
+                    isDark -> Color.parseColor("#64748B")
+                    else -> Color.parseColor("#94A3B8")
+                }
+            )
         }
 
         // ← TACT ボタン
@@ -399,6 +436,9 @@ class Ae3PdfSheetController(
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 999f * density
             setColor(if (isDark) Color.parseColor("#1D4ED8") else Color.parseColor("#002C76"))
+            if (isGlass) {
+                setStroke(dp(1f).coerceAtLeast(1), Color.parseColor("#55FFFFFF"))
+            }
         }
 
         // タイトル・サブテキスト
@@ -408,20 +448,38 @@ class Ae3PdfSheetController(
         tvLoadingText.setTextColor(if (isDark) Color.parseColor("#E2E8F0") else Color.parseColor("#334155"))
         loadingOverlay.setBackgroundColor(if (isDark) Color.parseColor("#EE181D27") else Color.parseColor("#EEF8FAFC"))
 
-        // 全画面・一覧・閉じるボタン
-        val subBtnBgColor = if (isDark) Color.parseColor("#263042") else Color.parseColor("#E2E8F0")
+        // 全画面・一覧・閉じる(↩)ボタン
+        val subBtnBgColor = when {
+            isGlass && isDark -> Color.parseColor("#4D334155")
+            isGlass -> Color.parseColor("#80FFFFFF")
+            isDark -> Color.parseColor("#263042")
+            else -> Color.parseColor("#E2E8F0")
+        }
         val subBtnTextColor = if (isDark) Color.parseColor("#F1F5F9") else Color.parseColor("#1E293B")
         listOf(btnOpenFullscreen, btnShowList, btnClose).forEach { btn ->
             btn.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 999f * density
                 setColor(subBtnBgColor)
+                if (isGlass) {
+                    setStroke(
+                        dp(1f).coerceAtLeast(1),
+                        if (isDark) Color.parseColor("#38FFFFFF") else Color.parseColor("#80CBD5E1")
+                    )
+                }
             }
             btn.setTextColor(subBtnTextColor)
         }
 
         // 区切り線
-        divider.setBackgroundColor(if (isDark) Color.parseColor("#2D3748") else Color.parseColor("#E2E8F0"))
+        divider.setBackgroundColor(
+            when {
+                isGlass && isDark -> Color.parseColor("#33FFFFFF")
+                isGlass -> Color.parseColor("#330F172A")
+                isDark -> Color.parseColor("#2D3748")
+                else -> Color.parseColor("#E2E8F0")
+            }
+        )
 
         // 端末から開くボタン
         btnPickLocalPdf.background = GradientDrawable().apply {

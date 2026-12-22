@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         private const val TACT_HOST = "tact.ac.thers.ac.jp"
         private const val PREFS_UI = "ctm_ui_prefs"
         private const val KEY_DARK_ACTIVE = "dark_theme_active"
+        private const val KEY_LIQUID_GLASS = "liquid_glass_active"
         private const val KEY_TACT_PDF_IN_SHEET = "tact_pdf_in_sheet"
         private const val KEY_SHEET_MAX_HEIGHT_PCT = "sheet_max_height_pct"
 
@@ -828,12 +829,18 @@ class MainActivity : AppCompatActivity() {
                 }
                 startActivity(intent)
             },
+            onReturnToMenu = {
+                webView.evaluateJavascript(
+                    "window.__CTM_REOPEN_MENU__ && window.__CTM_REOPEN_MENU__();",
+                    null
+                )
+            },
             onSheetVisibilityChanged = {
                 syncSwipeRefreshEnabled()
             }
         )
         ae3PdfSheetController.setMaxHeightPercent(getSavedSheetMaxHeightPercent())
-        ae3PdfSheetController.applyTheme(isDarkThemeActive())
+        ae3PdfSheetController.applyTheme(isDarkThemeActive(), isLiquidGlassActive())
     }
 
     private fun launchAe3LocalPdfPicker() {
@@ -1107,6 +1114,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setLiquidGlassEnabled(enabled: Boolean) {
+            getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_LIQUID_GLASS, enabled)
+                .apply()
+            runOnUiThread {
+                if (::ae3PdfSheetController.isInitialized) {
+                    ae3PdfSheetController.applyTheme(isDarkThemeActive(), enabled)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun setOverlayOpen(open: Boolean) {
             isWebOverlayOpen = open
             runOnUiThread {
@@ -1318,12 +1338,17 @@ class MainActivity : AppCompatActivity() {
             .getBoolean(KEY_DARK_ACTIVE, false)
     }
 
+    private fun isLiquidGlassActive(): Boolean {
+        return getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LIQUID_GLASS, false)
+    }
+
     private fun applyWebViewBackgroundForTheme() {
         val isDark = isDarkThemeActive()
         applyWebViewBackgroundForUrl(if (::webView.isInitialized) webView.url else null)
         syncDocumentStartDarkScript(isDark)
         if (::ae3PdfSheetController.isInitialized) {
-            ae3PdfSheetController.applyTheme(isDark)
+            ae3PdfSheetController.applyTheme(isDark, isLiquidGlassActive())
         }
     }
 
