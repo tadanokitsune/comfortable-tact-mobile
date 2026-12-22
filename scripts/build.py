@@ -24,6 +24,7 @@ USERSCRIPT_HEADER = """// ==UserScript==
 // @version      1.3.3
 // @description  東海国立大学機構 TACT のモバイル表示向けに、科目一覧の締切色付けと課題・小テスト一覧を追加します。
 // @match        https://tact.ac.thers.ac.jp/*
+// @match        https://ae3.nagoya/*
 // @updateURL    https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
 // @downloadURL  https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
 // @run-at       document-end

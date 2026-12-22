@@ -96,6 +96,10 @@ object FavoritePdfStore {
         return loadRawList(context).firstOrNull { it.id == id }
     }
 
+    fun listAll(context: Context): List<FavoritePdf> {
+        return loadRawList(context)
+    }
+
     fun addFavorite(
         context: Context,
         sourceFile: File,

@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
             "thers.ac.jp",
             "nagoya-u.ac.jp",
             "gifu-u.ac.jp",
+            "ae3.nagoya",
             "microsoftonline.com",
             "microsoft.com",
             "msauth.net",
@@ -82,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var progressBar: ProgressBar
     private lateinit var backToTactButton: TextView
+    private lateinit var ae3PdfSheetController: Ae3PdfSheetController
 
     private var injectedScriptCache: String? = null
     private var earlyInjectedUrl: String? = null
@@ -178,6 +180,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // AE3 シート内に端末 PDF を直接開くためのファイル選択ランチャー
+    private val ae3LocalPdfLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = extractSelectedUris(result.resultCode, result.data).firstOrNull()
+            ?: return@registerForActivityResult
+        if (::ae3PdfSheetController.isInitialized) {
+            ae3PdfSheetController.openPdfFromUri(uri, queryDisplayName(uri))
+        }
+    }
+
     // Android 13+ 通知権限リクエストランチャー
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -201,6 +214,7 @@ class MainActivity : AppCompatActivity() {
         backToTactButton = findViewById(R.id.backToTactButton)
 
         setupBackToTactButton()
+        setupAe3PdfSheet()
 
         ReminderWorker.ensureNotificationChannel(this)
         ReminderScheduler.ensurePeriodicBackgroundSync(this)
@@ -379,7 +393,7 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 // ボトムシート等を開いたままページ遷移した場合に引っ張り更新が無効のまま残らないようリセット
                 isWebOverlayOpen = false
-                swipeRefresh.isEnabled = true
+                syncSwipeRefreshEnabled()
                 swipeRefresh.isRefreshing = false
                 CookieManager.getInstance().flush()
                 applyWebViewBackgroundForUrl(url)
@@ -760,10 +774,84 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupAe3PdfSheet() {
+        ae3PdfSheetController = Ae3PdfSheetController(
+            context = this,
+            rootContainer = findViewById(R.id.mainRootContainer),
+            fabButton = findViewById(R.id.ae3PdfFab),
+            sheetContainer = findViewById(R.id.ae3PdfSheet),
+            handleArea = findViewById(R.id.ae3SheetHandleArea),
+            handleBar = findViewById(R.id.ae3SheetHandleBar),
+            btnBackToTact = findViewById(R.id.ae3BtnBackToTact),
+            tvTitle = findViewById(R.id.ae3SheetTitle),
+            tvPageInfo = findViewById(R.id.ae3SheetPageInfo),
+            btnShowList = findViewById(R.id.ae3BtnShowList),
+            btnClose = findViewById(R.id.ae3BtnClose),
+            divider = findViewById(R.id.ae3SheetDivider),
+            pickerScroll = findViewById(R.id.ae3PickerScroll),
+            btnPickLocalPdf = findViewById(R.id.ae3BtnPickLocalPdf),
+            tvOfflineHeader = findViewById(R.id.ae3OfflineHeader),
+            offlineListContainer = findViewById(R.id.ae3OfflineListContainer),
+            pdfViewerWrap = findViewById(R.id.ae3PdfViewerWrap),
+            pdfWebView = findViewById(R.id.ae3PdfWebView),
+            loadingOverlay = findViewById(R.id.ae3PdfLoadingOverlay),
+            tvLoadingText = findViewById(R.id.ae3PdfLoadingText),
+            onBackToTact = {
+                webView.loadUrl(lastTactUrl.ifBlank { TACT_HOME_URL })
+            },
+            onRequestLocalPdfPick = {
+                launchAe3LocalPdfPicker()
+            },
+            onSheetVisibilityChanged = {
+                syncSwipeRefreshEnabled()
+            }
+        )
+        ae3PdfSheetController.applyTheme(isDarkThemeActive())
+    }
+
+    private fun launchAe3LocalPdfPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            type = "application/pdf"
+        }
+        try {
+            ae3LocalPdfLauncher.launch(intent)
+        } catch (_: Exception) {
+            val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                type = "application/pdf"
+            }
+            try {
+                ae3LocalPdfLauncher.launch(fallback)
+            } catch (_: Exception) {
+                Toast.makeText(this, "ファイル選択画面を開けませんでした", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun isAe3Host(host: String): Boolean {
+        return host == "ae3.nagoya" || host.endsWith(".ae3.nagoya")
+    }
+
+    private fun syncSwipeRefreshEnabled() {
+        if (!::swipeRefresh.isInitialized) return
+        val ae3Open = ::ae3PdfSheetController.isInitialized && ae3PdfSheetController.isSheetOpen()
+        val blocked = isWebOverlayOpen || ae3Open
+        swipeRefresh.isEnabled = !blocked
+        if (blocked && swipeRefresh.isRefreshing) {
+            swipeRefresh.isRefreshing = false
+        }
+    }
+
     private fun updateBackToTactButtonVisibility(url: String?) {
         if (!::backToTactButton.isInitialized) return
         if (url.isNullOrBlank()) {
             backToTactButton.visibility = View.GONE
+            if (::ae3PdfSheetController.isInitialized) {
+                ae3PdfSheetController.setAe3Mode(false)
+            }
             return
         }
         val host = Uri.parse(url).host?.lowercase() ?: ""
@@ -772,7 +860,21 @@ class MainActivity : AppCompatActivity() {
                 lastTactUrl = url
             }
             backToTactButton.visibility = View.GONE
+            if (::ae3PdfSheetController.isInitialized) {
+                ae3PdfSheetController.setAe3Mode(false)
+            }
             return
+        }
+        // AE3 ページでは通常の「← TACTに戻る」ボタンの代わりに専用 PDF シート（内に TACT 復帰ボタンあり）を表示
+        if (isAe3Host(host)) {
+            backToTactButton.visibility = View.GONE
+            if (::ae3PdfSheetController.isInitialized) {
+                ae3PdfSheetController.setAe3Mode(true)
+            }
+            return
+        }
+        if (::ae3PdfSheetController.isInitialized) {
+            ae3PdfSheetController.setAe3Mode(false)
         }
         // Campusmate 等、大学関連の遷移先ページでは右下に「← TACTに戻る」を表示
         val showReturn = host.endsWith("nagoya-u.ac.jp") ||
@@ -784,7 +886,8 @@ class MainActivity : AppCompatActivity() {
     private fun setupSwipeRefresh() {
         // ボトムシートやお知らせが開いている間、または WebView が最上部以外のときは引っ張り更新を無効化
         swipeRefresh.setOnChildScrollUpCallback { _, _ ->
-            isWebOverlayOpen || webView.scrollY > 0
+            val ae3Open = ::ae3PdfSheetController.isInitialized && ae3PdfSheetController.isSheetOpen()
+            isWebOverlayOpen || ae3Open || webView.scrollY > 0
         }
         swipeRefresh.setOnRefreshListener {
             webView.reload()
@@ -794,7 +897,9 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
+                if (::ae3PdfSheetController.isInitialized && ae3PdfSheetController.isSheetOpen()) {
+                    ae3PdfSheetController.closeSheet()
+                } else if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
                     isEnabled = false
@@ -814,6 +919,9 @@ class MainActivity : AppCompatActivity() {
         documentStartDarkScript = null
         fileUploadCallback?.onReceiveValue(null)
         fileUploadCallback = null
+        if (::ae3PdfSheetController.isInitialized) {
+            ae3PdfSheetController.destroy()
+        }
         pdfSaveExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -975,10 +1083,7 @@ class MainActivity : AppCompatActivity() {
         fun setOverlayOpen(open: Boolean) {
             isWebOverlayOpen = open
             runOnUiThread {
-                swipeRefresh.isEnabled = !open
-                if (open && swipeRefresh.isRefreshing) {
-                    swipeRefresh.isRefreshing = false
-                }
+                syncSwipeRefreshEnabled()
             }
         }
 
@@ -1149,6 +1254,9 @@ class MainActivity : AppCompatActivity() {
         val isDark = isDarkThemeActive()
         applyWebViewBackgroundForUrl(if (::webView.isInitialized) webView.url else null)
         syncDocumentStartDarkScript(isDark)
+        if (::ae3PdfSheetController.isInitialized) {
+            ae3PdfSheetController.applyTheme(isDark)
+        }
     }
 
     private fun applyWebViewBackgroundForUrl(url: String?) {

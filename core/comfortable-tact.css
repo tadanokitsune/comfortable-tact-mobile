@@ -2917,9 +2917,10 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
 }
 
 /* =========================================================
-   TACT ヘッダー内 学士帽アイコン（履修・成績確認ショートカット）
+   TACT ヘッダー内 学士帽アイコン＆斜め鉛筆アイコン（ショートカット）
    ========================================================= */
-.ctm-campusmate-li {
+.ctm-campusmate-li,
+.ctm-ae3-li {
   display: inline-flex;
   align-items: center;
   list-style: none;
@@ -2927,7 +2928,8 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   padding: 0;
 }
 
-#ctm-campusmate-btn.ctm-campusmate-btn {
+#ctm-campusmate-btn.ctm-campusmate-btn,
+#ctm-ae3-btn.ctm-ae3-btn {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -2948,12 +2950,14 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   transition: background-color 0.15s ease, transform 0.12s ease;
 }
 
-#ctm-campusmate-btn.ctm-campusmate-btn:active {
+#ctm-campusmate-btn.ctm-campusmate-btn:active,
+#ctm-ae3-btn.ctm-ae3-btn:active {
   background-color: rgba(255, 255, 255, 0.18) !important;
   transform: scale(0.92);
 }
 
-#ctm-campusmate-btn.ctm-campusmate-btn svg {
+#ctm-campusmate-btn.ctm-campusmate-btn svg,
+#ctm-ae3-btn.ctm-ae3-btn svg {
   display: block;
   width: 20px;
   height: 20px;
@@ -2961,9 +2965,16 @@ html.ctm-page-dark #headerMax [class*="bullhorn"] svg {
   background: transparent !important;
 }
 
-/* ダークモード時は学士帽アイコンとベルアイコンの色を完全に統一（赤い件数バッジは除外） */
+#ctm-ae3-btn.ctm-ae3-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* ダークモード時は学士帽・鉛筆・ベルアイコンの色を完全に統一（赤い件数バッジは除外） */
 html.ctm-page-dark #ctm-campusmate-btn.ctm-campusmate-btn,
 html.ctm-page-dark #ctm-campusmate-btn.ctm-campusmate-btn svg,
+html.ctm-page-dark #ctm-ae3-btn.ctm-ae3-btn,
+html.ctm-page-dark #ctm-ae3-btn.ctm-ae3-btn svg,
 html.ctm-page-dark .Mrphs-topHeader [id*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
 html.ctm-page-dark .Mrphs-topHeader [class*="bullhorn"]:not([class*="count"]):not([class*="badge"]),
 html.ctm-page-dark .Mrphs-topHeader [id*="bullhorn"] *:not([class*="count"]):not([class*="badge"]),

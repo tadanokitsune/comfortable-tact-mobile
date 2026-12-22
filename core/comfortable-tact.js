@@ -25,6 +25,7 @@
   const REMOTE_NOTICE_URL =
     "https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/docs/remote-notice.json";
   const CAMPUSMATE_URL = "https://app4.srv.nagoya-u.ac.jp/eduapi/gknsso/campusmate";
+  const AE3_URL = "https://ae3.nagoya/student/main/login/nagoya";
   const IOS_USERSCRIPT_DOWNLOAD_URL =
     "https://github.com/tadanokitsune/comfortable-tact-mobile/releases/latest/download/comfortable-tact.user.js";
   const IOS_USERSCRIPT_RAW_URL =
@@ -3549,10 +3550,9 @@
   }
 
   // =========================================================
-  // TACT ヘッダーのベルマーク左隣に学士帽アイコン（履修・成績確認）を配置
+  // TACT ヘッダーのベルマーク左隣に学士帽（履修・成績確認）＆斜め鉛筆（AE3）アイコンを配置
   // =========================================================
   function injectCampusmateHeaderButton() {
-    if (document.getElementById("ctm-campusmate-btn")) return;
     const headerRoot = document.querySelector(".Mrphs-topHeader, #headerMax, #mastLogin");
     if (!headerRoot) return;
 
@@ -3566,29 +3566,63 @@
     const parent = bellTarget.parentElement;
     if (!parent) return;
 
-    const link = document.createElement("a");
-    link.id = "ctm-campusmate-btn";
-    link.className = "ctm-campusmate-btn";
-    link.href = CAMPUSMATE_URL;
-    if (!window.AndroidTactBridge) {
-      // iOS Safari 等では新しいタブで開き、元の TACT タブにすぐ戻れるようにする
-      link.target = "_blank";
-      link.rel = "noopener";
-    }
-    link.title = "履修・成績確認（Campusmate）";
-    link.setAttribute("aria-label", "履修・成績確認（Campusmate）を開く");
-    link.innerHTML =
-      '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">' +
-      '<path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm-7 9.18V16c0 1.66 3.13 3 7 3s7-1.34 7-3v-3.82L12 16l-7-3.82z"/>' +
-      "</svg>";
+    // 1. 学士帽アイコン（Campusmate）
+    if (!document.getElementById("ctm-campusmate-btn")) {
+      const link = document.createElement("a");
+      link.id = "ctm-campusmate-btn";
+      link.className = "ctm-campusmate-btn";
+      link.href = CAMPUSMATE_URL;
+      if (!window.AndroidTactBridge) {
+        // iOS Safari 等では新しいタブで開き、元の TACT タブにすぐ戻れるようにする
+        link.target = "_blank";
+        link.rel = "noopener";
+      }
+      link.title = "履修・成績確認（Campusmate）";
+      link.setAttribute("aria-label", "履修・成績確認（Campusmate）を開く");
+      link.innerHTML =
+        '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">' +
+        '<path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm-7 9.18V16c0 1.66 3.13 3 7 3s7-1.34 7-3v-3.82L12 16l-7-3.82z"/>' +
+        "</svg>";
 
-    if (parent.tagName === "LI" && parent.parentElement) {
-      const li = document.createElement("li");
-      li.className = "ctm-campusmate-li";
-      li.appendChild(link);
-      parent.parentElement.insertBefore(li, parent);
-    } else {
-      parent.insertBefore(link, bellTarget);
+      if (parent.tagName === "LI" && parent.parentElement) {
+        const li = document.createElement("li");
+        li.className = "ctm-campusmate-li";
+        li.appendChild(link);
+        parent.parentElement.insertBefore(li, parent);
+      } else {
+        parent.insertBefore(link, bellTarget);
+      }
+    }
+
+    // 2. 斜め鉛筆アイコン（AE3 英語学習サイト）を学士帽アイコンの左隣へ配置
+    if (!document.getElementById("ctm-ae3-btn")) {
+      const ae3Link = document.createElement("a");
+      ae3Link.id = "ctm-ae3-btn";
+      ae3Link.className = "ctm-ae3-btn";
+      ae3Link.href = AE3_URL;
+      ae3Link.title = "Academic Express 3（AE3）";
+      ae3Link.setAttribute("aria-label", "Academic Express 3（AE3）を開く");
+      ae3Link.innerHTML =
+        '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">' +
+        '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>' +
+        "</svg>";
+
+      const campusBtn = document.getElementById("ctm-campusmate-btn");
+      if (parent.tagName === "LI" && parent.parentElement) {
+        const li = document.createElement("li");
+        li.className = "ctm-ae3-li";
+        li.appendChild(ae3Link);
+        const campusLi = campusBtn ? campusBtn.closest("li") : null;
+        if (campusLi && campusLi.parentElement === parent.parentElement) {
+          parent.parentElement.insertBefore(li, campusLi);
+        } else {
+          parent.parentElement.insertBefore(li, parent);
+        }
+      } else if (campusBtn && campusBtn.parentElement === parent) {
+        parent.insertBefore(ae3Link, campusBtn);
+      } else {
+        parent.insertBefore(ae3Link, bellTarget);
+      }
     }
   }
 
@@ -3623,6 +3657,8 @@
         node.id === "ctm-local-pdf-backdrop" ||
         node.id === "ctm-campusmate-btn" ||
         node.classList?.contains("ctm-campusmate-li") ||
+        node.id === "ctm-ae3-btn" ||
+        node.classList?.contains("ctm-ae3-li") ||
         node.classList?.contains("ctm-course-badge") ||
         node.classList?.contains("ctm-star-btn") ||
         node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop")
@@ -4730,9 +4766,473 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
+  // =========================================================
+  // AE3 (ae3.nagoya) 専用スライド式 PDF シート（iOS Safari / Userscript 用）
+  // Android アプリ内ではネイティブシートを使用するため起動しない
+  // =========================================================
+  function isAe3Host() {
+    const h = (location.hostname || "").toLowerCase();
+    return h === "ae3.nagoya" || h.endsWith(".ae3.nagoya");
+  }
+
+  function loadPdfJsForAe3() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    const sources = [
+      {
+        lib: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+        worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+      },
+      {
+        lib: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+        worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+      },
+    ];
+    let idx = 0;
+    return new Promise((resolve, reject) => {
+      const tryNext = () => {
+        if (idx >= sources.length) {
+          reject(new Error("PDF 描画エンジンの読み込みに失敗しました"));
+          return;
+        }
+        const src = sources[idx++];
+        const s = document.createElement("script");
+        s.src = src.lib;
+        s.async = true;
+        s.onload = () => {
+          if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = src.worker;
+            resolve(window.pdfjsLib);
+          } else {
+            tryNext();
+          }
+        };
+        s.onerror = () => tryNext();
+        (document.head || document.documentElement).appendChild(s);
+      };
+      tryNext();
+    });
+  }
+
+  function initAe3UserscriptPdfSheet() {
+    if (document.getElementById("ctm-ae3-pdf-fab")) return;
+
+    const style = document.createElement("style");
+    style.id = "ctm-ae3-pdf-style";
+    style.textContent = `
+      #ctm-ae3-pdf-fab {
+        position: fixed;
+        right: 16px;
+        bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        z-index: 2147483640;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 11px 16px;
+        border-radius: 999px;
+        border: 1px solid #60a5fa;
+        background: #002c76;
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+      #ctm-ae3-pdf-fab.hidden { display: none !important; }
+      #ctm-ae3-pdf-sheet {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 56vh;
+        z-index: 2147483641;
+        display: none;
+        flex-direction: column;
+        background: #ffffff;
+        color: #0f172a;
+        border-top: 1px solid #cbd5e1;
+        border-radius: 18px 18px 0 0;
+        box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.24);
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        overflow: hidden;
+      }
+      #ctm-ae3-pdf-sheet.open { display: flex; }
+      #ctm-ae3-handle {
+        flex: 0 0 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        cursor: ns-resize;
+      }
+      #ctm-ae3-handle-bar {
+        width: 44px;
+        height: 5px;
+        border-radius: 999px;
+        background: #94a3b8;
+      }
+      #ctm-ae3-header {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 10px 8px;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .ctm-ae3-pill {
+        border: none;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      #ctm-ae3-back-tact { background: #002c76; color: #ffffff !important; }
+      #ctm-ae3-show-picker, #ctm-ae3-close { background: #e2e8f0; color: #1e293b; }
+      #ctm-ae3-title-wrap { flex: 1 1 auto; min-width: 0; }
+      #ctm-ae3-title {
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #ctm-ae3-page-info { font-size: 11px; color: #64748b; }
+      #ctm-ae3-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #ctm-ae3-picker {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: 16px 14px;
+        -webkit-overflow-scrolling: touch;
+      }
+      #ctm-ae3-pick-btn {
+        width: 100%;
+        border: none;
+        border-radius: 12px;
+        padding: 13px 16px;
+        background: #1a56db;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #ctm-ae3-note {
+        margin: 12px 2px 0;
+        font-size: 12px;
+        line-height: 1.55;
+        color: #64748b;
+      }
+      #ctm-ae3-viewer {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: none;
+        flex-direction: column;
+      }
+      #ctm-ae3-zoombar {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 6px 10px;
+        background: #f1f5f9;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .ctm-ae3-zbtn {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 3px 12px;
+        cursor: pointer;
+      }
+      #ctm-ae3-zoom-label { font-size: 12px; font-weight: 700; min-width: 44px; text-align: center; }
+      #ctm-ae3-pages {
+        flex: 1 1 auto;
+        overflow: auto;
+        background: #e5e7eb;
+        padding: 10px 8px 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        -webkit-overflow-scrolling: touch;
+      }
+      #ctm-ae3-pages canvas {
+        display: block;
+        background: #ffffff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+      }
+      #ctm-ae3-status {
+        font-size: 13px;
+        color: #475569;
+        padding: 20px 12px;
+        text-align: center;
+      }
+      @media (prefers-color-scheme: dark) {
+        #ctm-ae3-pdf-fab { background: #1e3a8a; }
+        #ctm-ae3-pdf-sheet { background: #181d27; color: #f1f5f9; border-top-color: #334155; }
+        #ctm-ae3-handle-bar { background: #64748b; }
+        #ctm-ae3-header { border-bottom-color: #2d3748; }
+        #ctm-ae3-back-tact { background: #1d4ed8; }
+        #ctm-ae3-show-picker, #ctm-ae3-close { background: #263042; color: #f1f5f9; }
+        #ctm-ae3-page-info, #ctm-ae3-note, #ctm-ae3-status { color: #94a3b8; }
+        #ctm-ae3-pick-btn { background: #2563eb; }
+        #ctm-ae3-zoombar { background: #111827; border-bottom-color: #2d3748; }
+        .ctm-ae3-zbtn { background: #263042; color: #f1f5f9; border-color: #475569; }
+        #ctm-ae3-pages { background: #1f2937; }
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+
+    const fab = document.createElement("button");
+    fab.id = "ctm-ae3-pdf-fab";
+    fab.type = "button";
+    fab.textContent = "📄 PDF";
+
+    const sheet = document.createElement("div");
+    sheet.id = "ctm-ae3-pdf-sheet";
+    sheet.innerHTML = `
+      <div id="ctm-ae3-handle"><div id="ctm-ae3-handle-bar"></div></div>
+      <div id="ctm-ae3-header">
+        <a id="ctm-ae3-back-tact" class="ctm-ae3-pill" href="https://tact.ac.thers.ac.jp/portal">← TACT</a>
+        <div id="ctm-ae3-title-wrap">
+          <div id="ctm-ae3-title">PDF 資料を選択</div>
+          <div id="ctm-ae3-page-info"></div>
+        </div>
+        <button id="ctm-ae3-show-picker" class="ctm-ae3-pill" type="button" style="display:none;">別のPDF</button>
+        <button id="ctm-ae3-close" class="ctm-ae3-pill" type="button">✕</button>
+      </div>
+      <div id="ctm-ae3-body">
+        <div id="ctm-ae3-picker">
+          <button id="ctm-ae3-pick-btn" type="button">📂 端末内の PDF を開く</button>
+          <input id="ctm-ae3-file-input" type="file" accept="application/pdf,.pdf" style="display:none;" />
+          <p id="ctm-ae3-note">※Safari ではセキュリティ仕様上、TACT 側に保存した資料を直接読み込めないため、見たい PDF は「ファイル」アプリ内のファイルから選択してください。</p>
+        </div>
+        <div id="ctm-ae3-viewer">
+          <div id="ctm-ae3-zoombar">
+            <button id="ctm-ae3-zoom-out" class="ctm-ae3-zbtn" type="button">−</button>
+            <span id="ctm-ae3-zoom-label">100%</span>
+            <button id="ctm-ae3-zoom-in" class="ctm-ae3-zbtn" type="button">＋</button>
+          </div>
+          <div id="ctm-ae3-pages"></div>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(fab);
+    document.body.appendChild(sheet);
+
+    const handle = sheet.querySelector("#ctm-ae3-handle");
+    const titleEl = sheet.querySelector("#ctm-ae3-title");
+    const pageInfoEl = sheet.querySelector("#ctm-ae3-page-info");
+    const showPickerBtn = sheet.querySelector("#ctm-ae3-show-picker");
+    const closeBtn = sheet.querySelector("#ctm-ae3-close");
+    const pickerEl = sheet.querySelector("#ctm-ae3-picker");
+    const pickBtn = sheet.querySelector("#ctm-ae3-pick-btn");
+    const fileInput = sheet.querySelector("#ctm-ae3-file-input");
+    const viewerEl = sheet.querySelector("#ctm-ae3-viewer");
+    const pagesEl = sheet.querySelector("#ctm-ae3-pages");
+    const zoomOutBtn = sheet.querySelector("#ctm-ae3-zoom-out");
+    const zoomInBtn = sheet.querySelector("#ctm-ae3-zoom-in");
+    const zoomLabel = sheet.querySelector("#ctm-ae3-zoom-label");
+
+    let currentPdfDoc = null;
+    let currentPdfName = "";
+    let currentBlobUrl = null;
+    let zoomScale = 1.0;
+    let renderToken = 0;
+    let lastHeightPx = 0;
+
+    function openSheet() {
+      const vh = window.innerHeight || document.documentElement.clientHeight || 700;
+      const targetH = lastHeightPx > 0
+        ? Math.max(vh * 0.24, Math.min(vh * 0.90, lastHeightPx))
+        : Math.round(vh * 0.56);
+      sheet.style.height = `${Math.round(targetH)}px`;
+      sheet.classList.add("open");
+      fab.classList.add("hidden");
+    }
+
+    function closeSheet() {
+      sheet.classList.remove("open");
+      fab.classList.remove("hidden");
+    }
+
+    function showPicker() {
+      titleEl.textContent = "PDF 資料を選択";
+      pageInfoEl.textContent = "";
+      showPickerBtn.style.display = "none";
+      viewerEl.style.display = "none";
+      pickerEl.style.display = "block";
+    }
+
+    async function renderPdfPages() {
+      if (!currentPdfDoc) return;
+      const myToken = ++renderToken;
+      zoomLabel.textContent = `${Math.round(zoomScale * 100)}%`;
+      pagesEl.innerHTML = "";
+      const total = currentPdfDoc.numPages;
+      pageInfoEl.textContent = `全 ${total} ページ`;
+      const availWidth = Math.max(240, (pagesEl.clientWidth || window.innerWidth) - 20);
+      const dpr = Math.min(window.devicePixelRatio || 2, 2.5);
+
+      for (let p = 1; p <= total; p++) {
+        if (myToken !== renderToken) return;
+        const page = await currentPdfDoc.getPage(p);
+        if (myToken !== renderToken) return;
+        const baseVp = page.getViewport({ scale: 1.0 });
+        const fitScale = (availWidth / baseVp.width) * zoomScale;
+        const renderVp = page.getViewport({ scale: fitScale * dpr });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.floor(renderVp.width));
+        canvas.height = Math.max(1, Math.floor(renderVp.height));
+        canvas.style.width = `${Math.round(baseVp.width * fitScale)}px`;
+        canvas.style.height = `${Math.round(baseVp.height * fitScale)}px`;
+        pagesEl.appendChild(canvas);
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
+      }
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      currentPdfName = file.name || "document.pdf";
+      titleEl.textContent = currentPdfName;
+      pageInfoEl.textContent = "読み込み中...";
+      showPickerBtn.style.display = "inline-block";
+      pickerEl.style.display = "none";
+      viewerEl.style.display = "flex";
+      pagesEl.innerHTML = '<div id="ctm-ae3-status">PDF を読み込んでいます...</div>';
+      zoomScale = 1.0;
+
+      if (currentBlobUrl) {
+        try { URL.revokeObjectURL(currentBlobUrl); } catch (_) {}
+      }
+      currentBlobUrl = URL.createObjectURL(file);
+
+      try {
+        const pdfjsLib = await loadPdfJsForAe3();
+        const arrayBuf = await file.arrayBuffer();
+        currentPdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuf) }).promise;
+        await renderPdfPages();
+      } catch (_) {
+        pageInfoEl.textContent = "";
+        pagesEl.innerHTML =
+          '<div id="ctm-ae3-status">シート内描画に失敗しました。<br><a href="' +
+          currentBlobUrl +
+          '" target="_blank" rel="noopener" style="color:#3b82f6;font-weight:700;">別タブで PDF を開く</a></div>';
+      }
+    }
+
+    // ハンドル上下ドラッグで高さ自由調整（下まで下げると閉じる）
+    let dragStartY = 0;
+    let dragStartH = 0;
+    let dragging = false;
+
+    const onDragStart = (clientY) => {
+      dragging = true;
+      dragStartY = clientY;
+      dragStartH = sheet.getBoundingClientRect().height;
+    };
+    const onDragMove = (clientY) => {
+      if (!dragging) return;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 700;
+      const deltaY = clientY - dragStartY;
+      const nextH = Math.max(72, Math.min(vh * 0.92, dragStartH - deltaY));
+      sheet.style.height = `${Math.round(nextH)}px`;
+    };
+    const onDragEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 700;
+      const curH = sheet.getBoundingClientRect().height;
+      if (curH < vh * 0.18) {
+        closeSheet();
+      } else {
+        const clamped = Math.max(vh * 0.22, Math.min(vh * 0.92, curH));
+        sheet.style.height = `${Math.round(clamped)}px`;
+        lastHeightPx = clamped;
+      }
+    };
+
+    handle.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches.length === 1) {
+        e.preventDefault();
+        onDragStart(e.touches[0].clientY);
+      }
+    }, { passive: false });
+    handle.addEventListener("touchmove", (e) => {
+      if (dragging && e.touches && e.touches.length === 1) {
+        e.preventDefault();
+        onDragMove(e.touches[0].clientY);
+      }
+    }, { passive: false });
+    handle.addEventListener("touchend", () => onDragEnd());
+    handle.addEventListener("touchcancel", () => onDragEnd());
+
+    handle.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      onDragStart(e.clientY);
+      const onMM = (ev) => onDragMove(ev.clientY);
+      const onMU = () => {
+        onDragEnd();
+        window.removeEventListener("mousemove", onMM);
+        window.removeEventListener("mouseup", onMU);
+      };
+      window.addEventListener("mousemove", onMM);
+      window.addEventListener("mouseup", onMU);
+    });
+
+    fab.addEventListener("click", openSheet);
+    closeBtn.addEventListener("click", closeSheet);
+    showPickerBtn.addEventListener("click", showPicker);
+    pickBtn.addEventListener("click", () => {
+      fileInput.value = "";
+      fileInput.click();
+    });
+    fileInput.addEventListener("change", () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (f) loadFile(f);
+    });
+    zoomOutBtn.addEventListener("click", () => {
+      zoomScale = Math.max(0.6, +(zoomScale - 0.2).toFixed(2));
+      renderPdfPages();
+    });
+    zoomInBtn.addEventListener("click", () => {
+      zoomScale = Math.min(2.6, +(zoomScale + 0.2).toFixed(2));
+      renderPdfPages();
+    });
+  }
+
+  function bootstrap() {
+    if (isAe3Host()) {
+      // Android アプリ内ではネイティブシートを使用するため Userscript 側は起動しない
+      if (!window.AndroidTactBridge) {
+        initAe3UserscriptPdfSheet();
+      }
+      return;
+    }
     init();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootstrap);
+  } else {
+    bootstrap();
   }
 })();
