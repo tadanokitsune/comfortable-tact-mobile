@@ -397,18 +397,26 @@ class Ae3PdfSheetController(
             }
         }
 
-        // シート背景（上だけ角丸・Liquid Glass 時は半透明ガラス＋白ハイライト枠線）
-        val r = 20f * density
-        sheetContainer.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            if (isGlass) {
-                setColor(if (isDark) Color.parseColor("#D60F172A") else Color.parseColor("#DCF8FAFC"))
-                setStroke(
-                    dp(1.2f).coerceAtLeast(1),
-                    if (isDark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#B3FFFFFF")
-                )
+        // シート背景（メニューシートと同じ 26dp 角丸＆縦グラデーション。黒幕なしでも後ろの文字が透けすぎない上品な半透明ガラス質感）
+        val r = 26f * density
+        sheetContainer.background = if (isGlass) {
+            val colors = if (isDark) {
+                intArrayOf(Color.parseColor("#EB111827"), Color.parseColor("#F20F172A"))
             } else {
+                intArrayOf(Color.parseColor("#EEF8FBFF"), Color.parseColor("#F2ECF4FF"))
+            }
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setStroke(
+                    dp(1.5f).coerceAtLeast(1),
+                    if (isDark) Color.parseColor("#40FFFFFF") else Color.parseColor("#CCFFFFFF")
+                )
+            }
+        } else {
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
                 setColor(if (isDark) Color.parseColor("#181D27") else Color.parseColor("#FFFFFF"))
                 setStroke(
                     dp(1f).coerceAtLeast(1),
