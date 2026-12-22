@@ -5044,8 +5044,14 @@
         if (!currentFallbackUrl) currentFallbackUrl = currentBlobUrl;
 
         const pdfjsLib = await loadPdfJsForAe3();
+        const pdfjsOpts = window.__CTM_PDFJS_OPTS__ || {};
         const buf = await pdfBlob.arrayBuffer();
-        currentPdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+        currentPdfDoc = await pdfjsLib.getDocument({
+          data: new Uint8Array(buf),
+          cMapUrl: pdfjsOpts.cMapUrl,
+          cMapPacked: true,
+          standardFontDataUrl: pdfjsOpts.standardFontDataUrl,
+        }).promise;
         await renderPages();
       } catch (_) {
         pageEl.textContent = "";
@@ -5165,15 +5171,19 @@
   }
 
   function loadPdfJsForAe3() {
-    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (window.pdfjsLib && window.__CTM_PDFJS_OPTS__) return Promise.resolve(window.pdfjsLib);
     const sources = [
-      {
-        lib: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
-        worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
-      },
       {
         lib: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
         worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+        cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
+        standardFontDataUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/",
+      },
+      {
+        lib: "https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js",
+        worker: "https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+        cMapUrl: "https://unpkg.com/pdfjs-dist@3.11.174/cmaps/",
+        standardFontDataUrl: "https://unpkg.com/pdfjs-dist@3.11.174/standard_fonts/",
       },
     ];
     let idx = 0;
@@ -5190,6 +5200,10 @@
         s.onload = () => {
           if (window.pdfjsLib) {
             window.pdfjsLib.GlobalWorkerOptions.workerSrc = src.worker;
+            window.__CTM_PDFJS_OPTS__ = {
+              cMapUrl: src.cMapUrl,
+              standardFontDataUrl: src.standardFontDataUrl,
+            };
             resolve(window.pdfjsLib);
           } else {
             tryNext();
@@ -5531,8 +5545,14 @@
 
       try {
         const pdfjsLib = await loadPdfJsForAe3();
+        const pdfjsOpts = window.__CTM_PDFJS_OPTS__ || {};
         const arrayBuf = await file.arrayBuffer();
-        currentPdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuf) }).promise;
+        currentPdfDoc = await pdfjsLib.getDocument({
+          data: new Uint8Array(arrayBuf),
+          cMapUrl: pdfjsOpts.cMapUrl,
+          cMapPacked: true,
+          standardFontDataUrl: pdfjsOpts.standardFontDataUrl,
+        }).promise;
         await renderPdfPages();
       } catch (_) {
         pageInfoEl.textContent = "";
