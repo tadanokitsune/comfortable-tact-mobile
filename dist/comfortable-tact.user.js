@@ -4906,7 +4906,12 @@
         white-space: nowrap;
         flex-shrink: 0;
       }
-      #ctm-ae3-back-tact { background: #002c76; color: #ffffff !important; }
+      #ctm-ae3-back-tact {
+        background: #002c76;
+        color: #ffffff !important;
+        padding: 9px 15px;
+        font-size: 14px;
+      }
       #ctm-ae3-show-picker, #ctm-ae3-close { background: #e2e8f0; color: #1e293b; }
       #ctm-ae3-title-wrap { flex: 1 1 auto; min-width: 0; }
       #ctm-ae3-title {

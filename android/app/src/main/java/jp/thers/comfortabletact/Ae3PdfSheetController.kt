@@ -516,21 +516,22 @@ class Ae3PdfSheetController(
 
     inner class SheetPdfBridge {
         @JavascriptInterface
-        fun onPageChanged(currentPage: Int, totalPages: Int) {
+        fun onLoaded(totalPages: Int) {
             sheetContainer.post {
+                loadingOverlay.visibility = View.GONE
                 if (totalPages > 0) {
-                    tvPageInfo.text = "$currentPage / $totalPages ページ"
+                    tvPageInfo.text = "1 / $totalPages ページ"
                     tvPageInfo.visibility = View.VISIBLE
                 }
             }
         }
 
         @JavascriptInterface
-        fun onLoadComplete(totalPages: Int) {
+        fun onPageChanged(currentPage: Int, totalPages: Int) {
             sheetContainer.post {
                 loadingOverlay.visibility = View.GONE
                 if (totalPages > 0) {
-                    tvPageInfo.text = "1 / $totalPages ページ"
+                    tvPageInfo.text = "$currentPage / $totalPages ページ"
                     tvPageInfo.visibility = View.VISIBLE
                 }
             }
