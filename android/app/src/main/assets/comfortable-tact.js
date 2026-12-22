@@ -231,12 +231,18 @@
         syncIntervalHours: DEFAULT_NOTIFY_SETTINGS.syncIntervalHours,
         themeMode: DEFAULT_NOTIFY_SETTINGS.themeMode,
         liquidGlassEnabled: DEFAULT_NOTIFY_SETTINGS.liquidGlassEnabled,
+        tactPdfInSheet: false,
+        sheetMaxHeightPct: 0,
         offsetsMinutes: [...DEFAULT_NOTIFY_SETTINGS.offsetsMinutes],
       };
     }
     const rawHours = Number(saved.syncIntervalHours);
     const syncIntervalHours =
       Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : DEFAULT_NOTIFY_SETTINGS.syncIntervalHours;
+    const rawSheetMax = Number(saved.sheetMaxHeightPct);
+    const sheetMaxHeightPct =
+      Number.isFinite(rawSheetMax) && rawSheetMax >= 80 && rawSheetMax <= 99 ? rawSheetMax : 0;
+    const tactPdfInSheet = Boolean(saved.tactPdfInSheet);
     // 旧実験設定 (glass-auto / glass-light / glass-dark) からの自動移行もサポート
     let rawTheme = String(saved.themeMode || "auto");
     let migratedGlass =
@@ -254,6 +260,8 @@
       syncIntervalHours,
       themeMode,
       liquidGlassEnabled: migratedGlass,
+      tactPdfInSheet,
+      sheetMaxHeightPct,
       offsetsMinutes: saved.offsetsMinutes
         .map((n) => Number(n))
         .filter((n) => Number.isFinite(n) && n > 0),
