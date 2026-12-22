@@ -138,7 +138,7 @@
   bottom: 0;
   z-index: 2147483002;
   height: 78vh;
-  max-height: 92vh;
+  max-height: 99vh;
   display: flex;
   flex-direction: column;
   background: var(--ctm-surface);

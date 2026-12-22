@@ -64,6 +64,8 @@ class MainActivity : AppCompatActivity() {
         private const val TACT_HOST = "tact.ac.thers.ac.jp"
         private const val PREFS_UI = "ctm_ui_prefs"
         private const val KEY_DARK_ACTIVE = "dark_theme_active"
+        private const val KEY_TACT_PDF_IN_SHEET = "tact_pdf_in_sheet"
+        private const val KEY_SHEET_MAX_HEIGHT_PCT = "sheet_max_height_pct"
 
         // SSO 認証・大学関連ドメインは WebView 内でそのまま遷移させる
         private val INTERNAL_HOST_SUFFIXES = listOf(
@@ -615,6 +617,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun openPdfViewer(url: String, fileName: String, userAgent: String) {
         val folderName = guessCourseFolderName(url)
+        if (isTactPdfInSheetEnabled() && ::ae3PdfSheetController.isInitialized) {
+            ae3PdfSheetController.openRemotePdfInSheet(url, fileName, userAgent, folderName)
+            return
+        }
         val intent = Intent(this, PdfViewerActivity::class.java).apply {
             putExtra(PdfViewerActivity.EXTRA_PDF_URL, url)
             putExtra(PdfViewerActivity.EXTRA_FILE_NAME, fileName)
@@ -622,6 +628,16 @@ class MainActivity : AppCompatActivity() {
             putExtra(PdfViewerActivity.EXTRA_FOLDER_NAME, folderName)
         }
         startActivity(intent)
+    }
+
+    private fun isTactPdfInSheetEnabled(): Boolean {
+        return getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+            .getBoolean(KEY_TACT_PDF_IN_SHEET, false)
+    }
+
+    private fun getSavedSheetMaxHeightPercent(): Int {
+        return getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+            .getInt(KEY_SHEET_MAX_HEIGHT_PCT, 0)
     }
 
     private fun guessCourseFolderName(pdfUrl: String): String {
@@ -785,6 +801,7 @@ class MainActivity : AppCompatActivity() {
             btnBackToTact = findViewById(R.id.ae3BtnBackToTact),
             tvTitle = findViewById(R.id.ae3SheetTitle),
             tvPageInfo = findViewById(R.id.ae3SheetPageInfo),
+            btnOpenFullscreen = findViewById(R.id.ae3BtnOpenFullscreen),
             btnShowList = findViewById(R.id.ae3BtnShowList),
             btnClose = findViewById(R.id.ae3BtnClose),
             divider = findViewById(R.id.ae3SheetDivider),
@@ -802,10 +819,20 @@ class MainActivity : AppCompatActivity() {
             onRequestLocalPdfPick = {
                 launchAe3LocalPdfPicker()
             },
+            onRequestOpenFullscreen = { localPath, pdfUrl, fileName, folderName ->
+                val intent = Intent(this, PdfViewerActivity::class.java).apply {
+                    putExtra(PdfViewerActivity.EXTRA_LOCAL_FILE_PATH, localPath)
+                    putExtra(PdfViewerActivity.EXTRA_PDF_URL, pdfUrl)
+                    putExtra(PdfViewerActivity.EXTRA_FILE_NAME, fileName)
+                    putExtra(PdfViewerActivity.EXTRA_FOLDER_NAME, folderName)
+                }
+                startActivity(intent)
+            },
             onSheetVisibilityChanged = {
                 syncSwipeRefreshEnabled()
             }
         )
+        ae3PdfSheetController.setMaxHeightPercent(getSavedSheetMaxHeightPercent())
         ae3PdfSheetController.applyTheme(isDarkThemeActive())
     }
 
@@ -1103,6 +1130,15 @@ class MainActivity : AppCompatActivity() {
         fun openFavoritePdf(id: String) {
             val fav = FavoritePdfStore.findById(applicationContext, id) ?: return
             runOnUiThread {
+                if (isTactPdfInSheetEnabled() && ::ae3PdfSheetController.isInitialized) {
+                    // 課題一覧ボトムシートが開いていれば閉じてから PDF シートを表示
+                    webView.evaluateJavascript(
+                        "document.getElementById('ctm-close-btn') && document.getElementById('ctm-close-btn').click();",
+                        null
+                    )
+                    ae3PdfSheetController.openFavoritePdfInSheet(fav)
+                    return@runOnUiThread
+                }
                 val intent = Intent(this@MainActivity, PdfViewerActivity::class.java).apply {
                     putExtra(PdfViewerActivity.EXTRA_LOCAL_FILE_PATH, fav.localPath)
                     putExtra(PdfViewerActivity.EXTRA_PDF_URL, fav.sourceUrl)
@@ -1110,6 +1146,38 @@ class MainActivity : AppCompatActivity() {
                     putExtra(PdfViewerActivity.EXTRA_FOLDER_NAME, fav.folderName)
                 }
                 startActivity(intent)
+            }
+        }
+
+        @JavascriptInterface
+        fun isTactPdfInSheetEnabled(): Boolean {
+            return this@MainActivity.isTactPdfInSheetEnabled()
+        }
+
+        @JavascriptInterface
+        fun setTactPdfInSheetEnabled(enabled: Boolean) {
+            getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_TACT_PDF_IN_SHEET, enabled)
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun getSheetMaxHeightPercent(): Int {
+            return getSavedSheetMaxHeightPercent()
+        }
+
+        @JavascriptInterface
+        fun setSheetMaxHeightPercent(percent: Int) {
+            val normalized = if (percent in 80..99) percent else 0
+            getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(KEY_SHEET_MAX_HEIGHT_PCT, normalized)
+                .apply()
+            runOnUiThread {
+                if (::ae3PdfSheetController.isInitialized) {
+                    ae3PdfSheetController.setMaxHeightPercent(normalized)
+                }
             }
         }
 

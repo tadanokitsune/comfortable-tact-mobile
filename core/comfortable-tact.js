@@ -1534,6 +1534,23 @@
     });
   }
 
+  function getAutoSheetMaxHeightPercent() {
+    const w = window.innerWidth || document.documentElement.clientWidth || 390;
+    const h = window.innerHeight || document.documentElement.clientHeight || 800;
+    const aspect = w > 0 ? h / w : 1.8;
+    if (aspect >= 1.9) return 97;
+    if (aspect >= 1.6) return 94;
+    return 92;
+  }
+
+  function resolveSheetMaxHeightRatio() {
+    let pct = Number(state.notifySettings && state.notifySettings.sheetMaxHeightPct);
+    if (!Number.isFinite(pct) || pct < 80 || pct > 99) {
+      pct = getAutoSheetMaxHeightPercent();
+    }
+    return pct / 100;
+  }
+
   function setupSheetHandleDrag(sheet) {
     const handleArea = document.getElementById("ctm-sheet-handle-area");
     const header = document.getElementById("ctm-sheet-header");
@@ -1569,7 +1586,7 @@
       lastTime = now;
 
       const vh = window.innerHeight || 700;
-      const maxH = Math.round(vh * 0.92);
+      const maxH = Math.round(vh * resolveSheetMaxHeightRatio());
       const minSnapH = Math.round(vh * 0.34);
       const deltaY = clientY - startY;
       const desiredH = startHeight - deltaY;
@@ -1602,7 +1619,7 @@
         toggleSheet(false);
       } else {
         // 現在の高さでピタッと留める
-        const clampedH = Math.min(Math.round(vh * 0.92), Math.max(Math.round(vh * 0.38), Math.round(visibleHeight)));
+        const clampedH = Math.min(Math.round(vh * resolveSheetMaxHeightRatio()), Math.max(Math.round(vh * 0.38), Math.round(visibleHeight)));
         sheet.style.height = `${clampedH}px`;
         sheet.style.transform = "";
       }
@@ -3098,6 +3115,61 @@
       }
     }
 
+    // 0.7. シートの高さ上限設定カード（端末ごとに設定可能・課題一覧＆PDFシート共通）
+    {
+      const autoPct = getAutoSheetMaxHeightPercent();
+      let savedPct = Number(state.notifySettings.sheetMaxHeightPct || 0);
+      if (
+        (!Number.isFinite(savedPct) || savedPct === 0) &&
+        window.AndroidTactBridge &&
+        typeof window.AndroidTactBridge.getSheetMaxHeightPercent === "function"
+      ) {
+        try {
+          const nativePct = Number(window.AndroidTactBridge.getSheetMaxHeightPercent() || 0);
+          if (nativePct >= 80 && nativePct <= 99) savedPct = nativePct;
+        } catch (_) {
+        }
+      }
+      if (!Number.isFinite(savedPct) || (savedPct !== 0 && (savedPct < 80 || savedPct > 99))) {
+        savedPct = 0;
+      }
+      const heightOptions = [
+        { value: "0", label: `自動（この端末は ${autoPct}%）` },
+        { value: "85", label: "85%（低め）" },
+        { value: "90", label: "90%（標準）" },
+        { value: "94", label: "94%（高め）" },
+        { value: "97", label: "97%（縦長端末向け）" },
+        { value: "99", label: "99%（ほぼ全画面）" },
+      ];
+      const sheetHeightCard = document.createElement("div");
+      sheetHeightCard.className = "ctm-settings-card";
+      sheetHeightCard.innerHTML = `
+        <p class="ctm-settings-title">📏 シートの高さ上限</p>
+        <p class="ctm-settings-desc" style="margin-bottom:8px;">課題一覧や PDF シートを上にドラッグしたときの最大高さを端末ごとに調整できます。</p>
+        <div id="ctm-sheet-max-height-picker-host"></div>
+      `;
+      container.appendChild(sheetHeightCard);
+
+      renderCustomPicker(
+        sheetHeightCard.querySelector("#ctm-sheet-max-height-picker-host"),
+        heightOptions,
+        String(savedPct),
+        (val) => {
+          const pct = parseInt(val, 10);
+          if (!Number.isFinite(pct)) return;
+          state.notifySettings.sheetMaxHeightPct = pct;
+          saveNotifySettings();
+          if (window.AndroidTactBridge && typeof window.AndroidTactBridge.setSheetMaxHeightPercent === "function") {
+            try {
+              window.AndroidTactBridge.setSheetMaxHeightPercent(pct);
+            } catch (_) {
+            }
+          }
+          renderNotifySettings(container);
+        }
+      );
+    }
+
     // Android アプリ以外の環境（iOS / Userscript 版）では通知設定は省略し、iOS 用アップデート案内を表示
     if (!window.AndroidTactBridge) {
       const hasNew = Boolean(state.updateInfo && state.updateInfo.hasUpdate);
@@ -3315,6 +3387,34 @@
         // 無視
       }
     });
+
+    // 4.4. TACT 内でも PDF をスライド式シートで開く設定（Android 専用）
+    if (typeof window.AndroidTactBridge.isTactPdfInSheetEnabled === "function") {
+      let pdfInSheetEnabled = false;
+      try {
+        pdfInSheetEnabled = Boolean(window.AndroidTactBridge.isTactPdfInSheetEnabled());
+      } catch (_) {
+      }
+      const pdfSheetCard = document.createElement("div");
+      pdfSheetCard.className = "ctm-settings-card";
+      pdfSheetCard.innerHTML = `
+        <div class="ctm-settings-row">
+          <div>
+            <p class="ctm-settings-title">📄 TACT 内でも PDF をシートで開く</p>
+            <p class="ctm-settings-desc">オンにすると、TACT の講義資料や保存資料も下のスライド式シートで開きます（シート右上から全画面にも切替可能）。</p>
+          </div>
+          <input type="checkbox" class="ctm-check" id="ctm-tact-pdf-sheet-toggle" ${pdfInSheetEnabled ? "checked" : ""} />
+        </div>
+      `;
+      container.appendChild(pdfSheetCard);
+
+      pdfSheetCard.querySelector("#ctm-tact-pdf-sheet-toggle").addEventListener("change", (e) => {
+        try {
+          window.AndroidTactBridge.setTactPdfInSheetEnabled(e.target.checked);
+        } catch (_) {
+        }
+      });
+    }
 
     // 4.5. 高速・省データキャッシュ設定カード（Android 専用）
     if (typeof window.AndroidTactBridge.isDataSaverCacheEnabled === "function") {
@@ -5063,10 +5163,20 @@
     let renderToken = 0;
     let lastHeightPx = 0;
 
+    const getAe3MaxRatio = () => {
+      const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 700;
+      const aspect = vw > 0 ? vh / vw : 1.8;
+      if (aspect >= 1.9) return 0.97;
+      if (aspect >= 1.6) return 0.94;
+      return 0.92;
+    };
+
     function openSheet() {
       const vh = window.innerHeight || document.documentElement.clientHeight || 700;
+      const maxRatio = getAe3MaxRatio();
       const targetH = lastHeightPx > 0
-        ? Math.max(vh * 0.24, Math.min(vh * 0.90, lastHeightPx))
+        ? Math.max(vh * 0.24, Math.min(vh * maxRatio, lastHeightPx))
         : Math.round(vh * 0.56);
       sheet.style.height = `${Math.round(targetH)}px`;
       sheet.classList.add("open");
@@ -5158,7 +5268,7 @@
       if (!dragging) return;
       const vh = window.innerHeight || document.documentElement.clientHeight || 700;
       const deltaY = clientY - dragStartY;
-      const nextH = Math.max(72, Math.min(vh * 0.92, dragStartH - deltaY));
+      const nextH = Math.max(72, Math.min(vh * getAe3MaxRatio(), dragStartH - deltaY));
       sheet.style.height = `${Math.round(nextH)}px`;
     };
     const onDragEnd = () => {
@@ -5169,7 +5279,7 @@
       if (curH < vh * 0.18) {
         closeSheet();
       } else {
-        const clamped = Math.max(vh * 0.22, Math.min(vh * 0.92, curH));
+        const clamped = Math.max(vh * 0.22, Math.min(vh * getAe3MaxRatio(), curH));
         sheet.style.height = `${Math.round(clamped)}px`;
         lastHeightPx = clamped;
       }

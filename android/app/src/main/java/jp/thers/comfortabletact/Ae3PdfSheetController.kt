@@ -29,12 +29,12 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * AE3 (ae3.nagoya) ページ専用のスライド式 PDF ボトムシート制御クラス
+ * スライド式 PDF ボトムシート制御クラス（AE3 ページ専用 FAB ＋ TACT 内インライン表示両対応）
  *
- * - 画面右下の「📄 PDF」ボタンから開閉（非モーダルなので上の AE3 画面もそのまま操作可能）
- * - 上部ハンドルバーの上下ドラッグでシートの高さを自由に調整（下まで下げると自動で閉じる）
+ * - AE3 ページでは画面右下の「📄 PDF」ボタンから開閉（非モーダルなので上の画面も操作可能）
+ * - TACT 内では設定がオンのとき、講義資料や保存資料を全画面の代わりにこのシートで表示可能
+ * - 上部ハンドルバーの上下ドラッグでシートの高さを自由に調整（上限は画面比率や端末設定に応じて可変）
  * - オフライン保存資料（FavoritePdfStore）および端末内の PDF ファイルの両方を表示可能
- * - シート内の「← TACT」ボタンから直前の TACT ページへ 1 タップで復帰
  */
 class Ae3PdfSheetController(
     private val context: Context,
@@ -46,6 +46,7 @@ class Ae3PdfSheetController(
     private val btnBackToTact: TextView,
     private val tvTitle: TextView,
     private val tvPageInfo: TextView,
+    private val btnOpenFullscreen: TextView,
     private val btnShowList: TextView,
     private val btnClose: TextView,
     private val divider: View,
@@ -59,6 +60,7 @@ class Ae3PdfSheetController(
     private val tvLoadingText: TextView,
     private val onBackToTact: () -> Unit,
     private val onRequestLocalPdfPick: () -> Unit,
+    private val onRequestOpenFullscreen: (localPath: String, pdfUrl: String, fileName: String, folderName: String) -> Unit,
     private val onSheetVisibilityChanged: (Boolean) -> Unit
 ) {
 
@@ -70,8 +72,13 @@ class Ae3PdfSheetController(
     private var isDarkMode = false
     private var isPdfWebViewInitialized = false
 
+    // 端末ごとのシート高さ上限（0 = 画面比率に応じて自動、80〜99 = 指定パーセント）
+    private var maxHeightPercentSetting: Int = 0
+
     private var currentPdfFile: File? = null
     private var currentPdfName: String = ""
+    private var currentPdfUrl: String = ""
+    private var currentPdfFolder: String = FavoritePdfStore.DEFAULT_FOLDER
     private var lastSheetHeightPx: Int = 0
 
     init {
@@ -82,6 +89,29 @@ class Ae3PdfSheetController(
 
     private fun dp(value: Float): Int = (value * density).roundToInt()
 
+    /**
+     * 画面比率またはユーザー設定に基づいたシートの最大高さ比率 (0.80f〜0.99f) を返す
+     */
+    private fun resolveMaxHeightRatio(): Float {
+        if (maxHeightPercentSetting in 80..99) {
+            return maxHeightPercentSetting / 100f
+        }
+        val dm = context.resources.displayMetrics
+        val w = rootContainer.width.takeIf { it > 0 } ?: dm.widthPixels
+        val h = rootContainer.height.takeIf { it > 0 } ?: dm.heightPixels
+        if (w <= 0 || h <= 0) return 0.94f
+        val aspect = h.toFloat() / w.toFloat()
+        return when {
+            aspect >= 1.90f -> 0.97f // 2:1 以上の縦長スマホでは上端近くまで引き上げ可能
+            aspect >= 1.60f -> 0.94f
+            else -> 0.92f
+        }
+    }
+
+    fun setMaxHeightPercent(percent: Int) {
+        maxHeightPercentSetting = if (percent in 80..99) percent else 0
+    }
+
     private fun setupButtons() {
         fabButton.setOnClickListener {
             openSheet()
@@ -89,6 +119,17 @@ class Ae3PdfSheetController(
         btnBackToTact.setOnClickListener {
             closeSheet()
             onBackToTact()
+        }
+        btnOpenFullscreen.setOnClickListener {
+            val file = currentPdfFile
+            if (file != null && file.exists()) {
+                val path = file.absolutePath
+                val url = currentPdfUrl
+                val name = currentPdfName.ifBlank { "document.pdf" }
+                val folder = currentPdfFolder
+                closeSheet()
+                onRequestOpenFullscreen(path, url, name, folder)
+            }
         }
         btnShowList.setOnClickListener {
             showPickerView()
@@ -112,7 +153,7 @@ class Ae3PdfSheetController(
                 ?: context.resources.displayMetrics.heightPixels
             val minHeight = (parentHeight * 0.22f).roundToInt()
             val closeThreshold = (parentHeight * 0.18f).roundToInt()
-            val maxHeight = (parentHeight * 0.92f).roundToInt()
+            val maxHeight = (parentHeight * resolveMaxHeightRatio()).roundToInt()
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -126,7 +167,6 @@ class Ae3PdfSheetController(
                     view.parent?.requestDisallowInterceptTouchEvent(true)
                     val deltaY = event.rawY - startRawY
                     lastDeltaY = deltaY
-                    // 上にドラッグすると高さが増え、下にドラッグすると高さが減る
                     val targetHeight = (startHeight - deltaY.roundToInt()).coerceIn(dp(72f), maxHeight)
                     val lp = sheetContainer.layoutParams
                     lp.height = targetHeight
@@ -202,6 +242,7 @@ class Ae3PdfSheetController(
 
     fun setAe3Mode(active: Boolean) {
         isAe3Active = active
+        syncHeaderModeButtons()
         if (!active) {
             fabButton.visibility = View.GONE
             if (isSheetVisible) {
@@ -214,14 +255,24 @@ class Ae3PdfSheetController(
         }
     }
 
-    fun openSheet() {
-        if (!isAe3Active) return
+    private fun syncHeaderModeButtons() {
+        // AE3 滞在時は「← TACT」ボタンを表示、TACT 内インライン表示時は非表示
+        btnBackToTact.visibility = if (isAe3Active) View.VISIBLE else View.GONE
+        val showingPdf = pdfViewerWrap.visibility == View.VISIBLE
+        btnOpenFullscreen.visibility = if (!isAe3Active && showingPdf) View.VISIBLE else View.GONE
+    }
+
+    private fun ensureSheetShown() {
         val parentHeight = rootContainer.height.takeIf { it > 0 }
             ?: context.resources.displayMetrics.heightPixels
+        val maxRatio = resolveMaxHeightRatio()
         val defaultHeight = if (lastSheetHeightPx > 0) {
-            lastSheetHeightPx.coerceIn((parentHeight * 0.25f).roundToInt(), (parentHeight * 0.90f).roundToInt())
+            lastSheetHeightPx.coerceIn(
+                (parentHeight * 0.25f).roundToInt(),
+                (parentHeight * maxRatio).roundToInt()
+            )
         } else {
-            (parentHeight * 0.56f).roundToInt()
+            (parentHeight * 0.58f).roundToInt()
         }
         val lp = sheetContainer.layoutParams
         lp.height = defaultHeight
@@ -231,6 +282,12 @@ class Ae3PdfSheetController(
         fabButton.visibility = View.GONE
         sheetContainer.visibility = View.VISIBLE
         onSheetVisibilityChanged(true)
+    }
+
+    fun openSheet() {
+        if (!isAe3Active) return
+        ensureSheetShown()
+        syncHeaderModeButtons()
 
         // すでに開いていた PDF があればそのまま続きを表示、なければ一覧を表示
         val existing = currentPdfFile
@@ -238,6 +295,65 @@ class Ae3PdfSheetController(
             showViewerHeaderOnly()
         } else {
             showPickerView()
+        }
+    }
+
+    /**
+     * TACT 内からオフライン保存資料を直接シートで開く
+     */
+    fun openFavoritePdfInSheet(fav: FavoritePdfStore.FavoritePdf) {
+        ensureSheetShown()
+        currentPdfUrl = fav.sourceUrl
+        currentPdfFolder = fav.folderName
+        openLocalFile(File(fav.localPath), fav.fileName)
+    }
+
+    /**
+     * TACT 内からオンライン PDF URL を直接シートで開く（保存済み・自動キャッシュ優先）
+     */
+    fun openRemotePdfInSheet(pdfUrl: String, fileName: String, userAgent: String, folderName: String) {
+        ensureSheetShown()
+        currentPdfUrl = pdfUrl
+        currentPdfFolder = folderName
+        currentPdfName = fileName.ifBlank { "document.pdf" }
+
+        tvTitle.text = currentPdfName
+        tvPageInfo.visibility = View.GONE
+        btnShowList.visibility = View.VISIBLE
+        pickerScroll.visibility = View.GONE
+        pdfViewerWrap.visibility = View.VISIBLE
+        loadingOverlay.visibility = View.VISIBLE
+        tvLoadingText.text = "PDF を読み込んでいます..."
+        syncHeaderModeButtons()
+
+        ioExecutor.execute {
+            try {
+                val existingFav = FavoritePdfStore.findByUrlOrPath(context, pdfUrl, null)
+                val targetFile = if (existingFav != null && File(existingFav.localPath).exists()) {
+                    File(existingFav.localPath)
+                } else {
+                    PdfAutoCache.getOrFetchPdf(context.applicationContext, pdfUrl, userAgent).file
+                }
+
+                if (targetFile == null || !targetFile.exists() || targetFile.length() == 0L) {
+                    sheetContainer.post {
+                        loadingOverlay.visibility = View.GONE
+                        Toast.makeText(context, "PDF を読み込めませんでした", Toast.LENGTH_SHORT).show()
+                        showPickerView()
+                    }
+                    return@execute
+                }
+
+                sheetContainer.post {
+                    openLocalFile(targetFile, currentPdfName)
+                }
+            } catch (_: Exception) {
+                sheetContainer.post {
+                    loadingOverlay.visibility = View.GONE
+                    Toast.makeText(context, "PDF を開けませんでした", Toast.LENGTH_SHORT).show()
+                    showPickerView()
+                }
+            }
         }
     }
 
@@ -292,10 +408,10 @@ class Ae3PdfSheetController(
         tvLoadingText.setTextColor(if (isDark) Color.parseColor("#E2E8F0") else Color.parseColor("#334155"))
         loadingOverlay.setBackgroundColor(if (isDark) Color.parseColor("#EE181D27") else Color.parseColor("#EEF8FAFC"))
 
-        // 一覧・閉じるボタン
+        // 全画面・一覧・閉じるボタン
         val subBtnBgColor = if (isDark) Color.parseColor("#263042") else Color.parseColor("#E2E8F0")
         val subBtnTextColor = if (isDark) Color.parseColor("#F1F5F9") else Color.parseColor("#1E293B")
-        listOf(btnShowList, btnClose).forEach { btn ->
+        listOf(btnOpenFullscreen, btnShowList, btnClose).forEach { btn ->
             btn.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 999f * density
@@ -325,6 +441,7 @@ class Ae3PdfSheetController(
         btnShowList.visibility = View.GONE
         pdfViewerWrap.visibility = View.GONE
         pickerScroll.visibility = View.VISIBLE
+        syncHeaderModeButtons()
         refreshOfflinePdfList()
     }
 
@@ -333,6 +450,7 @@ class Ae3PdfSheetController(
         btnShowList.visibility = View.VISIBLE
         pickerScroll.visibility = View.GONE
         pdfViewerWrap.visibility = View.VISIBLE
+        syncHeaderModeButtons()
     }
 
     fun refreshOfflinePdfList() {
@@ -422,6 +540,8 @@ class Ae3PdfSheetController(
                 card.addView(nameTv)
                 card.addView(sizeTv)
                 card.setOnClickListener {
+                    currentPdfUrl = item.sourceUrl
+                    currentPdfFolder = item.folderName
                     openLocalFile(File(item.localPath), item.fileName)
                 }
                 offlineListContainer.addView(card)
@@ -431,9 +551,11 @@ class Ae3PdfSheetController(
 
     fun openPdfFromUri(uri: Uri, displayName: String?) {
         val safeName = displayName?.trim()?.takeIf { it.isNotEmpty() } ?: "selected.pdf"
-        if (!isSheetVisible && isAe3Active) {
-            openSheet()
+        if (!isSheetVisible) {
+            ensureSheetShown()
         }
+        currentPdfUrl = ""
+        currentPdfFolder = FavoritePdfStore.DEFAULT_FOLDER
         tvTitle.text = safeName
         tvPageInfo.visibility = View.GONE
         btnShowList.visibility = View.VISIBLE
@@ -441,11 +563,11 @@ class Ae3PdfSheetController(
         pdfViewerWrap.visibility = View.VISIBLE
         loadingOverlay.visibility = View.VISIBLE
         tvLoadingText.text = "PDF を読み込んでいます..."
+        syncHeaderModeButtons()
 
         ioExecutor.execute {
             try {
                 val tempDir = File(context.cacheDir, "ae3_temp_pdf").apply { mkdirs() }
-                // 古い一時ファイルを掃除
                 tempDir.listFiles()?.forEach { old ->
                     if (old.isFile) old.delete()
                 }
@@ -491,8 +613,8 @@ class Ae3PdfSheetController(
         pdfViewerWrap.visibility = View.VISIBLE
         loadingOverlay.visibility = View.VISIBLE
         tvLoadingText.text = "PDF を読み込んでいます..."
+        syncHeaderModeButtons()
 
-        // キャッシュを回避するためクエリにタイムスタンプを付けて読み込み
         pdfWebView.loadUrl(
             "https://appassets.androidplatform.net/assets/pdf_viewer.html?t=${System.currentTimeMillis()}"
         )
