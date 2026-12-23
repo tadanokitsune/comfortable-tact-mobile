@@ -248,12 +248,15 @@ class Ae3PdfSheetController(
     fun isSheetOpen(): Boolean = isSheetVisible
 
     fun setAe3Mode(active: Boolean) {
+        val wasAe3 = isAe3Active
         isAe3Active = active
         syncHeaderModeButtons()
         if (!active) {
             fabButton.visibility = View.GONE
-            if (isSheetVisible) {
+            // AE3 から TACT 等へ離脱したときだけシートを自動で閉じる（TACT 内インライン表示中はページ遷移しても閉じない）
+            if (wasAe3 && isSheetVisible) {
                 isSheetVisible = false
+                openedFromMenu = false
                 sheetContainer.visibility = View.GONE
                 onSheetVisibilityChanged(false)
             }

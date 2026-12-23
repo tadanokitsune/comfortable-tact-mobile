@@ -28,6 +28,7 @@ USERSCRIPT_HEADER = """// ==UserScript==
 // @updateURL    https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
 // @downloadURL  https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/dist/comfortable-tact.user.js
 // @run-at       document-end
+// @noframes
 // @grant        none
 // ==/UserScript==
 

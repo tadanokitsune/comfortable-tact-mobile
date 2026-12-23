@@ -10,6 +10,15 @@
 (function () {
   "use strict";
 
+  // iframe 内（TACT ホームのお知らせ・カレンダー枠等）では絶対に起動しない
+  try {
+    if (window.self !== window.top) {
+      return;
+    }
+  } catch (_) {
+    return;
+  }
+
   // 二重実行ガード（Android WebView のリダイレクトや複数回インジェクション対策）
   if (window.__COMFORTABLE_TACT_MOBILE_LOADED__) {
     return;
@@ -5019,7 +5028,10 @@
       pagesEl.innerHTML = '<div class="ctm-inline-pdf-status">PDF を読み込んでいます...</div>';
 
       if (currentBlobUrl) {
-        try { URL.revokeObjectURL(currentBlobUrl); } catch (_) {}
+        const oldUrl = currentBlobUrl;
+        setTimeout(() => {
+          try { URL.revokeObjectURL(oldUrl); } catch (_) {}
+        }, 60 * 1000);
         currentBlobUrl = null;
       }
       currentFallbackUrl = url || "";
@@ -5138,6 +5150,7 @@
         if (!state.notifySettings || !state.notifySettings.tactPdfInSheet) return;
         const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
         if (!a) return;
+        if (e.target && e.target.closest && e.target.closest(".ctm-star-btn")) return;
         if (a.closest("#ctm-sheet, #ctm-inline-pdf-sheet, #ctm-news-backdrop")) return;
         let parsed;
         try {
