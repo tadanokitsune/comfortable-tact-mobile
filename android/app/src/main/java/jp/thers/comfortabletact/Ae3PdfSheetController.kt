@@ -1,7 +1,10 @@
 package jp.thers.comfortabletact
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,7 +13,9 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -18,10 +23,12 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -29,12 +36,13 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * スライド式 PDF ボトムシート制御クラス（AE3 ページ専用 FAB ＋ TACT 内インライン表示両対応）
+ * スライド式 PDF ＆ Gemini ボトムシート制御クラス（AE3 ページ専用 FAB ＋ TACT 内インライン表示両対応）
  *
- * - AE3 ページでは画面右下の「📄 PDF」ボタンから開閉（非モーダルなので上の画面も操作可能）
- * - TACT 内では設定がオンのとき、講義資料や保存資料を全画面の代わりにこのシートで表示可能
+ * - AE3 ページでは画面右下の「📄 PDF / ✨」ボタンから開閉（非モーダルなので上の画面も操作可能）
+ * - TACT 内では設定がオンのとき PDF をこのシートで開けるほか、メニューの「✨AI」から Gemini も起動可能
  * - 上部ハンドルバーの上下ドラッグでシートの高さを自由に調整（上限は画面比率や端末設定に応じて可変）
- * - オフライン保存資料（FavoritePdfStore）および端末内の PDF ファイルの両方を表示可能
+ * - Gemini モードでは各自の Google アカウントでログインでき、「📋 このページ全体を Gemini に共有」で
+ *   開いているページ内容をワンタップで共有できます
  */
 class Ae3PdfSheetController(
     private val context: Context,
@@ -46,6 +54,7 @@ class Ae3PdfSheetController(
     private val btnBackToTact: TextView,
     private val tvTitle: TextView,
     private val tvPageInfo: TextView,
+    private val btnToggleGemini: TextView,
     private val btnOpenFullscreen: TextView,
     private val btnShowList: TextView,
     private val btnClose: TextView,
@@ -58,12 +67,38 @@ class Ae3PdfSheetController(
     private val pdfWebView: WebView,
     private val loadingOverlay: LinearLayout,
     private val tvLoadingText: TextView,
+    private val geminiWrap: LinearLayout,
+    private val geminiToolbar: LinearLayout,
+    private val btnSharePageToGemini: TextView,
+    private val btnGeminiReload: TextView,
+    private val btnGeminiExternal: TextView,
+    private val geminiWebView: WebView,
+    private val geminiProgress: ProgressBar,
     private val onBackToTact: () -> Unit,
     private val onRequestLocalPdfPick: () -> Unit,
     private val onRequestOpenFullscreen: (localPath: String, pdfUrl: String, fileName: String, folderName: String) -> Unit,
+    private val onRequestShareCurrentPage: (callback: (String) -> Unit) -> Unit,
     private val onReturnToMenu: () -> Unit,
     private val onSheetVisibilityChanged: (Boolean) -> Unit
 ) {
+
+    companion object {
+        private const val GEMINI_HOME_URL = "https://gemini.google.com/app"
+        private val GEMINI_INTERNAL_HOSTS = listOf(
+            "gemini.google.com",
+            "accounts.google.com",
+            "accounts.youtube.com",
+            "myaccount.google.com",
+            "google.com",
+            "google.co.jp",
+            "gstatic.com",
+            "googleusercontent.com",
+            "g.co",
+            "googleapis.com"
+        )
+    }
+
+    private enum class SheetMode { PICKER, PDF, GEMINI }
 
     private val density = context.resources.displayMetrics.density
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -73,7 +108,10 @@ class Ae3PdfSheetController(
     private var isDarkMode = false
     private var isLiquidGlass = false
     private var openedFromMenu = false
+    private var currentMode = SheetMode.PICKER
+
     private var isPdfWebViewInitialized = false
+    private var isGeminiWebViewInitialized = false
 
     // 端末ごとのシート高さ上限（0 = 画面比率に応じて自動、80〜99 = 指定パーセント）
     private var maxHeightPercentSetting: Int = 0
@@ -123,6 +161,18 @@ class Ae3PdfSheetController(
             closeSheet()
             onBackToTact()
         }
+        btnToggleGemini.setOnClickListener {
+            if (currentMode == SheetMode.GEMINI) {
+                val existing = currentPdfFile
+                if (existing != null && existing.exists() && isPdfWebViewInitialized) {
+                    showViewerHeaderOnly()
+                } else {
+                    showPickerView()
+                }
+            } else {
+                showGeminiView()
+            }
+        }
         btnOpenFullscreen.setOnClickListener {
             val file = currentPdfFile
             if (file != null && file.exists()) {
@@ -147,6 +197,24 @@ class Ae3PdfSheetController(
         btnPickLocalPdf.setOnClickListener {
             onRequestLocalPdfPick()
         }
+        btnSharePageToGemini.setOnClickListener {
+            shareCurrentPageToGemini()
+        }
+        btnGeminiReload.setOnClickListener {
+            if (isGeminiWebViewInitialized) {
+                geminiWebView.reload()
+            }
+        }
+        btnGeminiExternal.setOnClickListener {
+            val url = (if (isGeminiWebViewInitialized) geminiWebView.url else null)
+                ?.takeIf { it.startsWith("http") }
+                ?: GEMINI_HOME_URL
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {
+                Toast.makeText(context, "ブラウザを開けませんでした", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -166,7 +234,7 @@ class Ae3PdfSheetController(
                 MotionEvent.ACTION_DOWN -> {
                     view.parent?.requestDisallowInterceptTouchEvent(true)
                     startRawY = event.rawY
-                    startHeight = sheetContainer.height.takeIf { it > 0 } ?: (parentHeight * 0.56f).roundToInt()
+                    startHeight = sheetContainer.height.takeIf { it > 0 } ?: (parentHeight * 0.58f).roundToInt()
                     lastDeltaY = 0f
                     true
                 }
@@ -245,6 +313,140 @@ class Ae3PdfSheetController(
         }
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun ensureGeminiWebViewInitialized() {
+        if (isGeminiWebViewInitialized) return
+        isGeminiWebViewInitialized = true
+
+        geminiWebView.isFocusable = true
+        geminiWebView.isFocusableInTouchMode = true
+
+        val settings = geminiWebView.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = true
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+        settings.allowFileAccess = false
+        settings.allowContentAccess = true
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        settings.setSupportMultipleWindows(false)
+
+        // Google アカウントのログイン画面が WebView 識別子で拒否されないよう標準モバイル Chrome 互換 UA に整形
+        val defaultUa = settings.userAgentString ?: ""
+        if (defaultUa.contains("; wv")) {
+            settings.userAgentString = defaultUa.replace("; wv", "").replace("Version/4.0 ", "")
+        }
+
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.setAcceptCookie(true)
+        cookieManager.setAcceptThirdPartyCookies(geminiWebView, true)
+
+        geminiWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val uri = request?.url ?: return false
+                val host = uri.host?.lowercase() ?: return false
+                val isGoogleInternal = GEMINI_INTERNAL_HOSTS.any { suffix ->
+                    host == suffix || host.endsWith(".$suffix")
+                }
+                if (isGoogleInternal) {
+                    return false
+                }
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                } catch (_: Exception) {
+                }
+                return true
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                CookieManager.getInstance().flush()
+            }
+        }
+
+        geminiWebView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                if (newProgress in 1..99) {
+                    geminiProgress.visibility = View.VISIBLE
+                    geminiProgress.progress = newProgress
+                } else {
+                    geminiProgress.visibility = View.GONE
+                }
+            }
+        }
+
+        geminiWebView.loadUrl(GEMINI_HOME_URL)
+    }
+
+    private fun shareCurrentPageToGemini() {
+        onRequestShareCurrentPage { pageText ->
+            sheetContainer.post {
+                val trimmed = pageText.trim()
+                if (trimmed.isEmpty()) {
+                    Toast.makeText(context, "ページ内容を取得できませんでした", Toast.LENGTH_SHORT).show()
+                    return@post
+                }
+
+                // 1. まず確実にクリップボードへコピー（貼り付けフォールバック用）
+                try {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("Webページ内容", trimmed))
+                } catch (_: Exception) {
+                }
+
+                // 2. シート内の Gemini 入力欄へ自動セットを試みる（自動送信はせずユーザーが質問を追記できる）
+                if (!isGeminiWebViewInitialized) {
+                    Toast.makeText(context, "ページ内容をコピーしました", Toast.LENGTH_SHORT).show()
+                    return@post
+                }
+                val quoted = JSONObject.quote(trimmed)
+                val injectJs = """
+                    (function() {
+                      var text = $quoted;
+                      var el = document.querySelector('rich-textarea .ql-editor')
+                        || document.querySelector('div[contenteditable="true"][role="textbox"]')
+                        || document.querySelector('div[contenteditable="true"]')
+                        || document.querySelector('textarea');
+                      if (!el) return "NOT_FOUND";
+                      el.focus();
+                      if (el.tagName === 'TEXTAREA') {
+                        el.value = text + "\n\n";
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        return "OK";
+                      }
+                      try {
+                        var sel = window.getSelection();
+                        var range = document.createRange();
+                        range.selectNodeContents(el);
+                        range.collapse(false);
+                        sel.removeAllRanges();
+                        sel.addRange(range);
+                        var ok = document.execCommand('insertText', false, text + "\n\n");
+                        if (ok) return "OK";
+                      } catch (e) {}
+                      el.textContent = text + "\n\n";
+                      el.dispatchEvent(new Event('input', { bubbles: true }));
+                      return "OK";
+                    })();
+                """.trimIndent()
+
+                geminiWebView.evaluateJavascript(injectJs) { res ->
+                    val inserted = res != null && res.contains("OK")
+                    val msg = if (inserted) {
+                        "ページ内容を Gemini の入力欄にセットしました"
+                    } else {
+                        "ページ内容をコピーしました。入力欄に長押しして貼り付けてください"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     fun isSheetOpen(): Boolean = isSheetVisible
 
     fun setAe3Mode(active: Boolean) {
@@ -266,11 +468,10 @@ class Ae3PdfSheetController(
     }
 
     private fun syncHeaderModeButtons() {
-        // AE3 滞在時は「← TACT」ボタンを表示、TACT 内インライン表示時は非表示
         btnBackToTact.visibility = if (isAe3Active) View.VISIBLE else View.GONE
-        val showingPdf = pdfViewerWrap.visibility == View.VISIBLE
-        btnOpenFullscreen.visibility = if (!isAe3Active && showingPdf) View.VISIBLE else View.GONE
-        // TACT の資料メニューから開いた場合は「↩」でメニューへ戻れるようにする
+        btnToggleGemini.text = if (currentMode == SheetMode.GEMINI) "📄 PDF" else "✨ AI"
+        btnOpenFullscreen.visibility = if (!isAe3Active && currentMode == SheetMode.PDF) View.VISIBLE else View.GONE
+        btnShowList.visibility = if (currentMode == SheetMode.PDF) View.VISIBLE else View.GONE
         btnClose.text = if (!isAe3Active && openedFromMenu) "↩" else "✕"
     }
 
@@ -284,7 +485,7 @@ class Ae3PdfSheetController(
                 (parentHeight * maxRatio).roundToInt()
             )
         } else {
-            (parentHeight * 0.58f).roundToInt()
+            (parentHeight * 0.62f).roundToInt()
         }
         val lp = sheetContainer.layoutParams
         lp.height = defaultHeight
@@ -300,15 +501,28 @@ class Ae3PdfSheetController(
         if (!isAe3Active) return
         openedFromMenu = false
         ensureSheetShown()
-        syncHeaderModeButtons()
 
-        // すでに開いていた PDF があればそのまま続きを表示、なければ一覧を表示
-        val existing = currentPdfFile
-        if (existing != null && existing.exists() && isPdfWebViewInitialized) {
-            showViewerHeaderOnly()
-        } else {
-            showPickerView()
+        when (currentMode) {
+            SheetMode.GEMINI -> showGeminiView()
+            SheetMode.PDF -> {
+                val existing = currentPdfFile
+                if (existing != null && existing.exists() && isPdfWebViewInitialized) {
+                    showViewerHeaderOnly()
+                } else {
+                    showPickerView()
+                }
+            }
+            SheetMode.PICKER -> showPickerView()
         }
+    }
+
+    /**
+     * TACT のメニュー等から直接 Gemini シートを開く
+     */
+    fun openGeminiInSheet(fromMenu: Boolean = true) {
+        openedFromMenu = fromMenu
+        ensureSheetShown()
+        showGeminiView()
     }
 
     /**
@@ -328,14 +542,15 @@ class Ae3PdfSheetController(
     fun openRemotePdfInSheet(pdfUrl: String, fileName: String, userAgent: String, folderName: String) {
         openedFromMenu = false
         ensureSheetShown()
+        currentMode = SheetMode.PDF
         currentPdfUrl = pdfUrl
         currentPdfFolder = folderName
         currentPdfName = fileName.ifBlank { "document.pdf" }
 
         tvTitle.text = currentPdfName
         tvPageInfo.visibility = View.GONE
-        btnShowList.visibility = View.VISIBLE
         pickerScroll.visibility = View.GONE
+        geminiWrap.visibility = View.GONE
         pdfViewerWrap.visibility = View.VISIBLE
         loadingOverlay.visibility = View.VISIBLE
         tvLoadingText.text = "PDF を読み込んでいます..."
@@ -400,7 +615,7 @@ class Ae3PdfSheetController(
             }
         }
 
-        // シート背景（メニューシートと同じ 26dp 角丸＆縦グラデーション。黒幕なしでも後ろの文字が透けすぎない上品な半透明ガラス質感）
+        // シート背景（メニューシートと同じ 26dp 角丸＆縦グラデーション）
         val r = 26f * density
         sheetContainer.background = if (isGlass) {
             val colors = if (isDark) {
@@ -459,7 +674,17 @@ class Ae3PdfSheetController(
         tvLoadingText.setTextColor(if (isDark) Color.parseColor("#E2E8F0") else Color.parseColor("#334155"))
         loadingOverlay.setBackgroundColor(if (isDark) Color.parseColor("#EE181D27") else Color.parseColor("#EEF8FAFC"))
 
-        // 全画面・一覧・閉じる(↩)ボタン
+        // Gemini ツールバー背景＆ボタン
+        geminiToolbar.setBackgroundColor(
+            if (isDark) Color.parseColor("#111827") else Color.parseColor("#F1F5F9")
+        )
+        btnSharePageToGemini.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * density
+            setColor(if (isDark) Color.parseColor("#2563EB") else Color.parseColor("#1A56DB"))
+        }
+
+        // ヘッダー＆サブボタン
         val subBtnBgColor = when {
             isGlass && isDark -> Color.parseColor("#4D334155")
             isGlass -> Color.parseColor("#80FFFFFF")
@@ -467,7 +692,7 @@ class Ae3PdfSheetController(
             else -> Color.parseColor("#E2E8F0")
         }
         val subBtnTextColor = if (isDark) Color.parseColor("#F1F5F9") else Color.parseColor("#1E293B")
-        listOf(btnOpenFullscreen, btnShowList, btnClose).forEach { btn ->
+        listOf(btnToggleGemini, btnOpenFullscreen, btnShowList, btnClose, btnGeminiReload, btnGeminiExternal).forEach { btn ->
             btn.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 999f * density
@@ -505,20 +730,33 @@ class Ae3PdfSheetController(
     }
 
     private fun showPickerView() {
+        currentMode = SheetMode.PICKER
         tvTitle.text = "PDF 資料を選択"
         tvPageInfo.visibility = View.GONE
-        btnShowList.visibility = View.GONE
         pdfViewerWrap.visibility = View.GONE
+        geminiWrap.visibility = View.GONE
         pickerScroll.visibility = View.VISIBLE
         syncHeaderModeButtons()
         refreshOfflinePdfList()
     }
 
     private fun showViewerHeaderOnly() {
+        currentMode = SheetMode.PDF
         tvTitle.text = currentPdfName.ifBlank { "document.pdf" }
-        btnShowList.visibility = View.VISIBLE
         pickerScroll.visibility = View.GONE
+        geminiWrap.visibility = View.GONE
         pdfViewerWrap.visibility = View.VISIBLE
+        syncHeaderModeButtons()
+    }
+
+    private fun showGeminiView() {
+        currentMode = SheetMode.GEMINI
+        ensureGeminiWebViewInitialized()
+        tvTitle.text = "✨ Gemini"
+        tvPageInfo.visibility = View.GONE
+        pickerScroll.visibility = View.GONE
+        pdfViewerWrap.visibility = View.GONE
+        geminiWrap.visibility = View.VISIBLE
         syncHeaderModeButtons()
     }
 
@@ -623,12 +861,13 @@ class Ae3PdfSheetController(
         if (!isSheetVisible) {
             ensureSheetShown()
         }
+        currentMode = SheetMode.PDF
         currentPdfUrl = ""
         currentPdfFolder = FavoritePdfStore.DEFAULT_FOLDER
         tvTitle.text = safeName
         tvPageInfo.visibility = View.GONE
-        btnShowList.visibility = View.VISIBLE
         pickerScroll.visibility = View.GONE
+        geminiWrap.visibility = View.GONE
         pdfViewerWrap.visibility = View.VISIBLE
         loadingOverlay.visibility = View.VISIBLE
         tvLoadingText.text = "PDF を読み込んでいます..."
@@ -671,14 +910,15 @@ class Ae3PdfSheetController(
             return
         }
         ensurePdfWebViewInitialized()
+        currentMode = SheetMode.PDF
         currentPdfFile = file
         currentPdfName = displayName
 
         tvTitle.text = displayName
         tvPageInfo.text = ""
         tvPageInfo.visibility = View.GONE
-        btnShowList.visibility = View.VISIBLE
         pickerScroll.visibility = View.GONE
+        geminiWrap.visibility = View.GONE
         pdfViewerWrap.visibility = View.VISIBLE
         loadingOverlay.visibility = View.VISIBLE
         tvLoadingText.text = "PDF を読み込んでいます..."
@@ -701,6 +941,11 @@ class Ae3PdfSheetController(
         try {
             pdfWebView.stopLoading()
             pdfWebView.destroy()
+        } catch (_: Exception) {
+        }
+        try {
+            geminiWebView.stopLoading()
+            geminiWebView.destroy()
         } catch (_: Exception) {
         }
     }

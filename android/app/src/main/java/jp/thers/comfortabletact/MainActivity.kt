@@ -802,6 +802,7 @@ class MainActivity : AppCompatActivity() {
             btnBackToTact = findViewById(R.id.ae3BtnBackToTact),
             tvTitle = findViewById(R.id.ae3SheetTitle),
             tvPageInfo = findViewById(R.id.ae3SheetPageInfo),
+            btnToggleGemini = findViewById(R.id.ae3BtnToggleGemini),
             btnOpenFullscreen = findViewById(R.id.ae3BtnOpenFullscreen),
             btnShowList = findViewById(R.id.ae3BtnShowList),
             btnClose = findViewById(R.id.ae3BtnClose),
@@ -814,6 +815,13 @@ class MainActivity : AppCompatActivity() {
             pdfWebView = findViewById(R.id.ae3PdfWebView),
             loadingOverlay = findViewById(R.id.ae3PdfLoadingOverlay),
             tvLoadingText = findViewById(R.id.ae3PdfLoadingText),
+            geminiWrap = findViewById(R.id.ae3GeminiWrap),
+            geminiToolbar = findViewById(R.id.ae3GeminiToolbar),
+            btnSharePageToGemini = findViewById(R.id.ae3BtnSharePageToGemini),
+            btnGeminiReload = findViewById(R.id.ae3BtnGeminiReload),
+            btnGeminiExternal = findViewById(R.id.ae3BtnGeminiExternal),
+            geminiWebView = findViewById(R.id.ae3GeminiWebView),
+            geminiProgress = findViewById(R.id.ae3GeminiProgress),
             onBackToTact = {
                 webView.loadUrl(lastTactUrl.ifBlank { TACT_HOME_URL })
             },
@@ -829,6 +837,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 startActivity(intent)
             },
+            onRequestShareCurrentPage = { callback ->
+                extractCurrentPageTextForGemini(callback)
+            },
             onReturnToMenu = {
                 webView.evaluateJavascript(
                     "window.__CTM_REOPEN_MENU__ && window.__CTM_REOPEN_MENU__();",
@@ -841,6 +852,55 @@ class MainActivity : AppCompatActivity() {
         )
         ae3PdfSheetController.setMaxHeightPercent(getSavedSheetMaxHeightPercent())
         ae3PdfSheetController.applyTheme(isDarkThemeActive(), isLiquidGlassActive())
+    }
+
+    private fun extractCurrentPageTextForGemini(callback: (String) -> Unit) {
+        val js = """
+            (function() {
+              try {
+                var title = document.title || "";
+                var url = location.href || "";
+                var clone = document.body ? document.body.cloneNode(true) : null;
+                var text = "";
+                if (clone) {
+                  var removeSel = '#ctm-fab,#ctm-backdrop,#ctm-sheet,#ctm-inline-pdf-sheet,#ctm-news-backdrop,#ctm-glass-backdrop,#ctm-manual-task-backdrop,#ctm-local-pdf-backdrop,script,style,noscript';
+                  clone.querySelectorAll(removeSel).forEach(function(n){ n.remove(); });
+                  text = (clone.innerText || clone.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
+                }
+                // 同一オリジン iframe 内の本文も可能な範囲で追記
+                var frames = document.querySelectorAll('iframe');
+                for (var i = 0; i < frames.length; i++) {
+                  try {
+                    var fdoc = frames[i].contentDocument;
+                    if (fdoc && fdoc.body) {
+                      var ft = (fdoc.body.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+                      if (ft.length > 20) {
+                        text += "\n\n---\n" + ft;
+                      }
+                    }
+                  } catch (e) {}
+                }
+                if (text.length > 12000) {
+                  text = text.slice(0, 12000) + "\n...(省略)";
+                }
+                return "【ページタイトル】" + title + "\n【URL】" + url + "\n\n【ページ本文】\n" + text;
+              } catch (e) {
+                return "";
+              }
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(js) { raw ->
+            val decoded = try {
+                if (raw.isNullOrBlank() || raw == "null") {
+                    ""
+                } else {
+                    org.json.JSONArray("[$raw]").optString(0, "")
+                }
+            } catch (_: Exception) {
+                ""
+            }
+            callback(decoded)
+        }
     }
 
     private fun launchAe3LocalPdfPicker() {
@@ -1166,6 +1226,19 @@ class MainActivity : AppCompatActivity() {
                     putExtra(PdfViewerActivity.EXTRA_FOLDER_NAME, fav.folderName)
                 }
                 startActivity(intent)
+            }
+        }
+
+        @JavascriptInterface
+        fun openGeminiSheet() {
+            runOnUiThread {
+                if (::ae3PdfSheetController.isInitialized) {
+                    webView.evaluateJavascript(
+                        "document.getElementById('ctm-close-btn') && document.getElementById('ctm-close-btn').click();",
+                        null
+                    )
+                    ae3PdfSheetController.openGeminiInSheet(fromMenu = true)
+                }
             }
         }
 

@@ -1414,6 +1414,7 @@
           <span class="ctm-sheet-updated" id="ctm-updated-label">読み込み待機中</span>
         </div>
         <div class="ctm-header-actions">
+          ${window.AndroidTactBridge && typeof window.AndroidTactBridge.openGeminiSheet === "function" ? '<button type="button" class="ctm-icon-btn" id="ctm-gemini-btn">✨AI</button>' : ""}
           <button type="button" class="ctm-icon-btn" id="ctm-news-btn">📢お知らせ</button>
           <button type="button" class="ctm-icon-btn" id="ctm-refresh-btn">更新</button>
           <button type="button" class="ctm-icon-btn" id="ctm-close-btn">閉じる</button>
@@ -1434,6 +1435,15 @@
     document.body.appendChild(sheet);
 
     // イベント登録
+    const geminiBtn = document.getElementById("ctm-gemini-btn");
+    if (geminiBtn) {
+      geminiBtn.addEventListener("click", () => {
+        try {
+          window.AndroidTactBridge.openGeminiSheet();
+        } catch (_) {
+        }
+      });
+    }
     document.getElementById("ctm-close-btn").addEventListener("click", () => toggleSheet(false));
     document.getElementById("ctm-refresh-btn").addEventListener("click", () => loadAllData(true));
     document.getElementById("ctm-news-btn").addEventListener("click", () => openNewsModal(0));
