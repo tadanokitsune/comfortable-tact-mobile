@@ -888,10 +888,11 @@ class MainActivity : AppCompatActivity() {
                 + 'html,body,#root,#root>div,[class*="Root__wrapper"],[class*="Player__player_wrapper"],[class*="Player__container"],[class*="Player__container_inner"],[class*="Player__container_inner"]>div,[class*="DisableTextSelectWrapper"]'
                 + '{height:auto!important;min-height:100%!important;max-height:none!important;overflow:visible!important;}'
                 + '[class*="MainView__main"]{padding-top:12px!important;padding-bottom:24px!important;overflow:visible!important;height:auto!important;}'
-                + '[class*="ReadingCombinationQuestionView_SP__combinationContainer"]{margin-bottom:0!important;}'
+                + '[class*="ReadingCombinationQuestionView_SP__combinationContainer"],[class*="combinationContainerWrapper"]{margin-bottom:0!important;overflow:visible!important;height:auto!important;}'
                 + '[class*="ReadingCombinationQuestionView_SP__combinationMain"],'
                 + '[class*="ReadingCombinationQuestionView_PC__combinationMain"],'
-                + '[class*="ReadingCombinationQuestionView_PC__combinationQuestion"]'
+                + '[class*="ReadingCombinationQuestionView_PC__combinationQuestion"],'
+                + '.ctm-capture-expand'
                 + '{position:static!important;max-height:none!important;height:auto!important;overflow:visible!important;}';
               function applyToDoc(doc) {
                 if (!doc) return;
@@ -901,6 +902,16 @@ class MainActivity : AppCompatActivity() {
                   s.textContent = css;
                   (doc.head || doc.documentElement).appendChild(s);
                 }
+                // クラス名やインライン style に依存せず、内部スクロール中の全コンテナを動的に検出して一時展開
+                try {
+                  var nodes = doc.querySelectorAll('body *');
+                  for (var ni = 0; ni < nodes.length; ni++) {
+                    var el = nodes[ni];
+                    if (el.clientHeight > 40 && el.scrollHeight > el.clientHeight + 4) {
+                      el.classList.add('ctm-capture-expand');
+                    }
+                  }
+                } catch (e) {}
                 try {
                   var frames = doc.querySelectorAll('iframe, frame');
                   for (var i = 0; i < frames.length; i++) {
@@ -917,6 +928,12 @@ class MainActivity : AppCompatActivity() {
                 if (!doc) return;
                 var s = doc.getElementById('ctm-capture-hide');
                 if (s) s.remove();
+                try {
+                  var expanded = doc.querySelectorAll('.ctm-capture-expand');
+                  for (var ei = 0; ei < expanded.length; ei++) {
+                    expanded[ei].classList.remove('ctm-capture-expand');
+                  }
+                } catch (e) {}
                 try {
                   var frames = doc.querySelectorAll('iframe, frame');
                   for (var i = 0; i < frames.length; i++) {
