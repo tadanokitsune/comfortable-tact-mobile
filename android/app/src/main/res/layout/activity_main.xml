@@ -333,13 +333,31 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:paddingStart="12dp"
+                            android:paddingStart="8dp"
                             android:paddingTop="8dp"
-                            android:paddingEnd="12dp"
+                            android:paddingEnd="8dp"
                             android:paddingBottom="8dp"
-                            android:text="📋 このページ全体を Gemini に共有"
+                            android:text="📝 テキスト"
                             android:textColor="#FFFFFF"
-                            android:textSize="12.5sp"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/ae3BtnShareImageToGemini"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingStart="8dp"
+                            android:paddingTop="8dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="8dp"
+                            android:text="🖼️ 画像共有"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView

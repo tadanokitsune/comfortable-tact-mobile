@@ -8,8 +8,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -818,6 +823,7 @@ class MainActivity : AppCompatActivity() {
             geminiWrap = findViewById(R.id.ae3GeminiWrap),
             geminiToolbar = findViewById(R.id.ae3GeminiToolbar),
             btnSharePageToGemini = findViewById(R.id.ae3BtnSharePageToGemini),
+            btnShareImageToGemini = findViewById(R.id.ae3BtnShareImageToGemini),
             btnGeminiReload = findViewById(R.id.ae3BtnGeminiReload),
             btnGeminiExternal = findViewById(R.id.ae3BtnGeminiExternal),
             geminiWebView = findViewById(R.id.ae3GeminiWebView),
@@ -839,6 +845,9 @@ class MainActivity : AppCompatActivity() {
             },
             onRequestShareCurrentPage = { callback ->
                 extractCurrentPageTextForGemini(callback)
+            },
+            onRequestShareCurrentPageImage = { callback ->
+                captureCurrentPageImageForGemini(callback)
             },
             onReturnToMenu = {
                 webView.evaluateJavascript(
@@ -901,6 +910,117 @@ class MainActivity : AppCompatActivity() {
             }
             callback(decoded)
         }
+    }
+
+    /**
+     * 現在開いている WebView ページ全体を高精細 PNG 画像として縦結合キャプチャする
+     */
+    private fun captureCurrentPageImageForGemini(callback: (File?, String?) -> Unit) {
+        val viewW = webView.width
+        val viewH = webView.height
+        if (viewW <= 0 || viewH <= 0) {
+            callback(null, null)
+            return
+        }
+
+        val scale = webView.scale.takeIf { it > 0f } ?: resources.displayMetrics.density
+        val rawTotalH = (webView.contentHeight * scale).toInt().coerceAtLeast(viewH)
+        // メモリ安全上限: 最大 6 画面分（かつ最大 7200px）
+        val targetTotalH = rawTotalH.coerceAtMost((viewH * 6).coerceAtMost(7200))
+        val outScale = if (viewW > 1080) 1080f / viewW.toFloat() else 1.0f
+        val outW = (viewW * outScale).toInt().coerceAtLeast(1)
+        val outH = (targetTotalH * outScale).toInt().coerceAtLeast(1)
+
+        val fullBitmap = try {
+            Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        } catch (_: OutOfMemoryError) {
+            callback(null, null)
+            return
+        }
+        val fullCanvas = Canvas(fullBitmap)
+        fullCanvas.drawColor(Color.WHITE)
+
+        val savedScrollX = webView.scrollX
+        val savedScrollY = webView.scrollY
+
+        // キャプチャ中だけアプリ自前の右下ボタンを一時非表示
+        webView.evaluateJavascript(
+            "var f=document.getElementById('ctm-fab');if(f)f.style.visibility='hidden';",
+            null
+        )
+
+        var curY = 0
+        fun captureNextStep() {
+            if (isFinishing || isDestroyed) {
+                fullBitmap.recycle()
+                callback(null, null)
+                return
+            }
+            if (curY >= targetTotalH) {
+                // スクロール位置と FAB を復元
+                webView.scrollTo(savedScrollX, savedScrollY)
+                webView.evaluateJavascript(
+                    "var f=document.getElementById('ctm-fab');if(f)f.style.visibility='';",
+                    null
+                )
+                pdfSaveExecutor.execute {
+                    try {
+                        val dir = File(cacheDir, "gemini_share").apply { mkdirs() }
+                        val outFile = File(dir, "webpage.png")
+                        val baos = ByteArrayOutputStream()
+                        fullBitmap.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                        fullBitmap.recycle()
+                        val bytes = baos.toByteArray()
+                        FileOutputStream(outFile).use { it.write(bytes) }
+                        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                        callback(outFile, b64)
+                    } catch (_: Exception) {
+                        try {
+                            fullBitmap.recycle()
+                        } catch (_: Exception) {
+                        }
+                        callback(null, null)
+                    }
+                }
+                return
+            }
+
+            webView.scrollTo(0, curY)
+            webView.postDelayed({
+                if (isFinishing || isDestroyed) {
+                    fullBitmap.recycle()
+                    callback(null, null)
+                    return@postDelayed
+                }
+                val actualY = webView.scrollY
+                val srcTop = (curY - actualY).coerceIn(0, viewH - 1)
+                val remaining = targetTotalH - curY
+                val drawH = (viewH - srcTop).coerceAtMost(remaining).coerceAtLeast(1)
+
+                val tile = try {
+                    Bitmap.createBitmap(viewW, viewH, Bitmap.Config.ARGB_8888)
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+                if (tile != null) {
+                    val tc = Canvas(tile)
+                    tc.translate(-webView.scrollX.toFloat(), -actualY.toFloat())
+                    webView.draw(tc)
+
+                    val srcRect = Rect(0, srcTop, viewW, (srcTop + drawH).coerceAtMost(viewH))
+                    val dstTop = (curY * outScale).toInt()
+                    val dstBottom = ((curY + drawH) * outScale).toInt().coerceAtMost(outH)
+                    val dstRect = Rect(0, dstTop, outW, dstBottom)
+                    fullCanvas.drawBitmap(tile, srcRect, dstRect, null)
+                    tile.recycle()
+                }
+
+                curY += drawH
+                captureNextStep()
+            }, 65L)
+        }
+
+        captureNextStep()
     }
 
     private fun launchAe3LocalPdfPicker() {
