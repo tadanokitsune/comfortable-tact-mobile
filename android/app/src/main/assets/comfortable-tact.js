@@ -28,7 +28,7 @@
   // =========================================================
   // 定数・設定
   // =========================================================
-  const SCRIPT_VERSION = "1.3.3";
+  const SCRIPT_VERSION = "1.4.0";
   const GITHUB_LATEST_RELEASE_API =
     "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
   const REMOTE_NOTICE_URL =
@@ -54,6 +54,18 @@
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.4.0",
+      date: "2026/12/23",
+      title: "AE3 ショートカット・スライド式 PDF シート・Gemini パネル（Android）を追加しました",
+      items: [
+        "TACT 上部ヘッダーに、Academic Express 3（AE3）へすぐ移動できる斜め鉛筆アイコンを追加しました。",
+        "AE3 ページ内で画面を見ながら資料を確認できるスライド式 PDF シートを搭載しました（Android はオフライン保存資料＋端末内 PDF、iOS は端末内 PDF に対応。シート内の「← TACT」ボタンからすぐ戻れます）。",
+        "設定タブに「📄 TACT 内でも PDF をシートで開く」（Android / iOS 両対応・資料メニューから開いた場合は「↩」でメニューへ復帰）と「📏 シートの高さ上限」（縦長端末向けに最大 99% まで端末ごとに調整可能）を追加しました。",
+        "【Android 限定】TACT メニューの「✨AI」や AE3 シートの「✨ AI」から、各自の Google アカウントでログインして使えるスライド式 Gemini パネルと、開いているページ全体を高精細画像で添付できる「📸 画面共有」機能を搭載しました。",
+        "iOS 版で TACT ホームの枠内（iframe）に課題一覧ボタンが重複表示される不具合や、シート内 PDF の日本語文字化け・設定保存の不具合を修正しました。",
+      ],
+    },
     {
       version: "1.3.3",
       date: "2026/12/18",
