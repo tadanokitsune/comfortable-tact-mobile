@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Comfortable TACT Mobile
 // @namespace    https://tact.ac.thers.ac.jp/
-// @version      1.4.0
+// @version      1.4.1
 // @description  東海国立大学機構 TACT のモバイル表示向けに、科目一覧の締切色付けと課題・小テスト一覧を追加します。
 // @match        https://tact.ac.thers.ac.jp/*
 // @match        https://ae3.nagoya/*
@@ -42,7 +42,7 @@
   // =========================================================
   // 定数・設定
   // =========================================================
-  const SCRIPT_VERSION = "1.4.0";
+  const SCRIPT_VERSION = "1.4.1";
   const GITHUB_LATEST_RELEASE_API =
     "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
   const REMOTE_NOTICE_URL =
@@ -71,6 +71,16 @@
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.4.1",
+      date: "2026/12/23",
+      title: "課題の一言メモ・ピン留め固定機能を追加＆AE3 画面共有を改善しました",
+      items: [
+        "各課題カードに「📝 メモ」機能を追加し、自分だけの一言メモをカード上に表示・編集できるようになりました（Android / iOS 両対応）。",
+        "課題一覧および「📚資料」タブに「📌 ピン留め」機能を追加し、最優先の課題やよく使う PDF 資料を一覧の一番上に固定できるようになりました（Android / iOS 両対応）。",
+        "【Android】AE3 での Gemini「📸 画面共有」時に上下の固定バーを綺麗に除外し、長い本文や問題も最終行まで見切れず高精細にキャプチャできるよう修正しました。",
+      ],
+    },
     {
       version: "1.4.0",
       date: "2026/12/23",
