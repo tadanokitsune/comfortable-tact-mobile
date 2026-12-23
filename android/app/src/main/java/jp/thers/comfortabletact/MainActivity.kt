@@ -874,129 +874,58 @@ class MainActivity : AppCompatActivity() {
         val savedScrollX = webView.scrollX
         val savedScrollY = webView.scrollY
 
-        // キャプチャ中だけ TACT 上部の青いヘッダーバー、右下ボタン、および AE3 等の固定上下バー（iframe/inputボタン含む）を確実に除外
+        // キャプチャ中だけ TACT 上部の青いヘッダーバー、右下ボタン、および AE3 の上下固定バー・内部スクロール制限を CSS で直接解除
+        // （AE3 は React がスクロール時に className を再設定するため、要素クラス付与ではなく <style> セレクタで確実に制御する）
         val hideChromeJs = """
             (function(){
-              function collectDocs(doc, out) {
-                if (!doc || out.indexOf(doc) >= 0) return;
-                out.push(doc);
-                try {
-                  var frames = doc.querySelectorAll('iframe, frame');
-                  for (var i = 0; i < frames.length; i++) {
-                    try {
-                      if (frames[i].contentDocument) collectDocs(frames[i].contentDocument, out);
-                    } catch (e) {}
-                  }
-                } catch (e) {}
-              }
-              function getButtonLabel(el) {
-                if (!el) return '';
-                var tag = (el.tagName || '').toUpperCase();
-                if (tag === 'INPUT') return (el.value || '').trim();
-                var t = (el.innerText || el.textContent || '').trim();
-                return t.length <= 16 ? t : '';
-              }
-              function hideEnclosingBar(el, maxH) {
-                var target = el;
-                var cur = el;
-                while (cur && cur.tagName !== 'BODY' && cur.tagName !== 'HTML') {
-                  var r = cur.getBoundingClientRect();
-                  if (r.height > 0 && r.height <= maxH) {
-                    target = cur;
-                  } else if (r.height > maxH) {
-                    break;
-                  }
-                  cur = cur.parentElement;
-                }
-                if (target) {
-                  target.classList.add('ctm-capture-none-el');
-                }
-              }
-              var docs = [];
-              collectDocs(document, docs);
-              for (var d = 0; d < docs.length; d++) {
-                var doc = docs[d];
-                var win = doc.defaultView || window;
-                var vw = win.innerWidth || (doc.documentElement && doc.documentElement.clientWidth) || 390;
-                var vh = win.innerHeight || (doc.documentElement && doc.documentElement.clientHeight) || 800;
+              var css = ''
+                + '.Mrphs-topHeader,#headerMax,#mastLogin,#ctm-fab,'
+                + '[class*="AppHeader__fixed-top"],'
+                + '[class*="HeaderView_SP__fixed-top"],'
+                + '[class*="HeaderView_PC__fixed-top"],'
+                + '[class*="HeaderView_SP__navbar"],'
+                + '[class*="HeaderView_PC__navbar"],'
+                + '[class*="ReadingCombinationQuestionView_SP__fixedNav"],'
+                + '[class*="FooterView__footer"]'
+                + '{display:none!important;visibility:hidden!important;}'
+                + '[class*="MainView__main"]{padding-top:12px!important;padding-bottom:16px!important;overflow:visible!important;height:auto!important;}'
+                + '[class*="ReadingCombinationQuestionView_SP__combinationContainer"]{margin-bottom:0!important;}'
+                + '[class*="ReadingCombinationQuestionView_SP__combinationMain"],'
+                + '[class*="ReadingCombinationQuestionView_PC__combinationMain"],'
+                + '[class*="ReadingCombinationQuestionView_PC__combinationQuestion"]'
+                + '{position:static!important;max-height:none!important;height:auto!important;overflow:visible!important;}';
+              function applyToDoc(doc) {
+                if (!doc) return;
                 if (!doc.getElementById('ctm-capture-hide')) {
                   var s = doc.createElement('style');
                   s.id = 'ctm-capture-hide';
-                  s.textContent = '.Mrphs-topHeader,#headerMax,#mastLogin,#ctm-fab{display:none!important;}.ctm-capture-hide-el,.ctm-capture-hide-el *{visibility:hidden!important;opacity:0!important;}.ctm-capture-none-el{display:none!important;}';
+                  s.textContent = css;
                   (doc.head || doc.documentElement).appendChild(s);
                 }
-                // フレーム自体がバー専用（高さ 150px 以下）なら中身ごと非表示
-                if (d > 0 && vh > 0 && vh <= 150) {
-                  if (doc.body) doc.body.classList.add('ctm-capture-none-el');
-                }
-                // 上下端に置かれたバー専用 iframe/frame 自体を隠す
-                var frames = doc.querySelectorAll('iframe, frame');
-                for (var fi = 0; fi < frames.length; fi++) {
-                  var fr = frames[fi].getBoundingClientRect();
-                  if (fr.height > 0 && fr.height <= 150 && fr.width >= vw * 0.6 && (fr.top <= 12 || fr.bottom >= vh - 12)) {
-                    frames[fi].classList.add('ctm-capture-hide-el');
+                try {
+                  var frames = doc.querySelectorAll('iframe, frame');
+                  for (var i = 0; i < frames.length; i++) {
+                    try { if (frames[i].contentDocument) applyToDoc(frames[i].contentDocument); } catch (e) {}
                   }
-                }
-                // 1. 「採点」「戻る」「次へ」「本文」「問題」ボタンを起点に、その親バー枠（高さ 150px 以下）を逆算して確実に非表示
-                var navButtons = doc.querySelectorAll('button, input[type="button"], input[type="submit"], a, span, div');
-                for (var bi = 0; bi < navButtons.length; bi++) {
-                  var b = navButtons[bi];
-                  if (b.children && b.children.length > 2) continue;
-                  var lbl = getButtonLabel(b);
-                  if (lbl === '採点' || lbl === '戻る' || lbl === '次へ' || lbl === '本文' || lbl === '問題') {
-                    var br = b.getBoundingClientRect();
-                    if (br.height > 0 && br.height <= 90 && (br.top <= 140 || br.bottom >= vh - 160)) {
-                      hideEnclosingBar(b, 150);
-                    }
-                  }
-                }
-                // 2. position: fixed / sticky / absolute の上下固定バーを除外
-                var all = doc.querySelectorAll('body *');
-                for (var i = 0; i < all.length; i++) {
-                  var el = all[i];
-                  var cs = null;
-                  try { cs = win.getComputedStyle(el); } catch (e) {}
-                  if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
-                  var r = el.getBoundingClientRect();
-                  if (r.height <= 0 || r.width <= 0) continue;
-                  if ((cs.position === 'fixed' || cs.position === 'sticky') && r.height <= vh * 0.45) {
-                    el.classList.add('ctm-capture-none-el');
-                    continue;
-                  }
-                  if (cs.position === 'absolute' && r.width >= vw * 0.6 && r.height <= 150 && (r.top <= 12 || r.bottom >= vh - 12)) {
-                    el.classList.add('ctm-capture-none-el');
-                  }
-                }
+                } catch (e) {}
               }
+              applyToDoc(document);
             })();
         """.trimIndent()
         val restoreChromeJs = """
             (function(){
-              function collectDocs(doc, out) {
-                if (!doc || out.indexOf(doc) >= 0) return;
-                out.push(doc);
+              function cleanDoc(doc) {
+                if (!doc) return;
+                var s = doc.getElementById('ctm-capture-hide');
+                if (s) s.remove();
                 try {
                   var frames = doc.querySelectorAll('iframe, frame');
                   for (var i = 0; i < frames.length; i++) {
-                    try {
-                      if (frames[i].contentDocument) collectDocs(frames[i].contentDocument, out);
-                    } catch (e) {}
+                    try { if (frames[i].contentDocument) cleanDoc(frames[i].contentDocument); } catch (e) {}
                   }
                 } catch (e) {}
               }
-              var docs = [];
-              collectDocs(document, docs);
-              for (var d = 0; d < docs.length; d++) {
-                var doc = docs[d];
-                var s = doc.getElementById('ctm-capture-hide');
-                if (s) s.remove();
-                if (doc.body) doc.body.classList.remove('ctm-capture-none-el');
-                var els = doc.querySelectorAll('.ctm-capture-hide-el, .ctm-capture-none-el');
-                for (var i = 0; i < els.length; i++) {
-                  els[i].classList.remove('ctm-capture-hide-el');
-                  els[i].classList.remove('ctm-capture-none-el');
-                }
-              }
+              cleanDoc(document);
             })();
         """.trimIndent()
 
