@@ -874,7 +874,7 @@ class MainActivity : AppCompatActivity() {
         val savedScrollX = webView.scrollX
         val savedScrollY = webView.scrollY
 
-        // キャプチャ中だけ TACT 上部の青いヘッダーバー（ロゴ・学士帽・鉛筆・ベル等）と右下ボタンを完全に除外
+        // キャプチャ中だけ TACT 上部の青いヘッダーバー、右下ボタン、および AE3 等の固定上下バー (position: fixed / sticky) を除外
         val hideChromeJs = """
             (function(){
               if (!document.getElementById('ctm-capture-hide')) {
@@ -883,12 +883,38 @@ class MainActivity : AppCompatActivity() {
                 s.textContent = '.Mrphs-topHeader,#headerMax,#mastLogin,#ctm-fab{display:none!important;}';
                 (document.head || document.documentElement).appendChild(s);
               }
+              var hidden = [];
+              var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+              var all = document.querySelectorAll('body *');
+              for (var i = 0; i < all.length; i++) {
+                var el = all[i];
+                var cs = window.getComputedStyle(el);
+                if (!cs) continue;
+                if (cs.position === 'fixed' || cs.position === 'sticky') {
+                  var r = el.getBoundingClientRect();
+                  // 画面全体コンテナは残し、上下の固定ナビ・バー類（画面高の45%以下）のみ一時非表示
+                  if (r.height > 0 && r.height <= vh * 0.45) {
+                    hidden.push([el, el.style.visibility, el.style.getPropertyPriority('visibility')]);
+                    el.style.setProperty('visibility', 'hidden', 'important');
+                  }
+                }
+              }
+              window.__CTM_CAPTURE_HIDDEN__ = hidden;
             })();
         """.trimIndent()
         val restoreChromeJs = """
             (function(){
               var s = document.getElementById('ctm-capture-hide');
               if (s) s.remove();
+              var list = window.__CTM_CAPTURE_HIDDEN__ || [];
+              for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                if (item && item[0]) {
+                  if (item[1]) item[0].style.setProperty('visibility', item[1], item[2] || '');
+                  else item[0].style.removeProperty('visibility');
+                }
+              }
+              window.__CTM_CAPTURE_HIDDEN__ = [];
             })();
         """.trimIndent()
 
