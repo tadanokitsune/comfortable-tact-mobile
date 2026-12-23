@@ -885,8 +885,8 @@ class MainActivity : AppCompatActivity() {
                 + '[class*="ReadingCombinationQuestionView_SP__fixedNav"],'
                 + '[class*="FooterView__footer"]'
                 + '{display:none!important;visibility:hidden!important;}'
-                + 'html,body,#root,[class*="Root__wrapper"],[class*="Player__player_wrapper"],[class*="Player__container"]'
-                + '{height:auto!important;min-height:100%!important;overflow:visible!important;}'
+                + 'html,body,#root,#root>div,[class*="Root__wrapper"],[class*="Player__player_wrapper"],[class*="Player__container"],[class*="Player__container_inner"],[class*="Player__container_inner"]>div,[class*="DisableTextSelectWrapper"]'
+                + '{height:auto!important;min-height:100%!important;max-height:none!important;overflow:visible!important;}'
                 + '[class*="MainView__main"]{padding-top:12px!important;padding-bottom:24px!important;overflow:visible!important;height:auto!important;}'
                 + '[class*="ReadingCombinationQuestionView_SP__combinationContainer"]{margin-bottom:0!important;}'
                 + '[class*="ReadingCombinationQuestionView_SP__combinationMain"],'
@@ -939,7 +939,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             webView.evaluateJavascript(
-                "(function(){return Math.max(document.documentElement?document.documentElement.scrollHeight:0, document.body?document.body.scrollHeight:0);})();"
+                "(function(){var iw=window.innerWidth||document.documentElement.clientWidth||390;var sh=Math.max(document.documentElement?document.documentElement.scrollHeight:0, document.body?document.body.scrollHeight:0, document.getElementById('root')?document.getElementById('root').scrollHeight:0);return sh + ',' + iw;})();"
             ) { rawHeightStr ->
                 if (isFinishing || isDestroyed) {
                     webView.evaluateJavascript(restoreChromeJs, null)
@@ -947,11 +947,18 @@ class MainActivity : AppCompatActivity() {
                     return@evaluateJavascript
                 }
 
-                val scale = webView.scale.takeIf { it > 0f } ?: resources.displayMetrics.density
-                val jsCssHeight = rawHeightStr?.trim()?.toFloatOrNull() ?: 0f
+                val cleaned = rawHeightStr?.trim()?.trim('"') ?: ""
+                val parts = cleaned.split(",")
+                val jsCssHeight = parts.getOrNull(0)?.toFloatOrNull() ?: 0f
+                val jsCssWidth = parts.getOrNull(1)?.toFloatOrNull()?.takeIf { it > 0f } ?: 0f
+                val cssToPx = if (jsCssWidth > 0f) {
+                    viewW.toFloat() / jsCssWidth
+                } else {
+                    resources.displayMetrics.density
+                }
                 val measuredTotalH = maxOf(
-                    (jsCssHeight * scale).toInt(),
-                    (webView.contentHeight * scale).toInt(),
+                    (jsCssHeight * cssToPx).toInt(),
+                    (webView.contentHeight * cssToPx).toInt(),
                     viewH
                 )
                 // 1 枚あたり最大 1.5 画面分（縦長になりすぎて Gemini 側で文字潰れするのを防止）、最大 5 枚（7.5 画面分）
