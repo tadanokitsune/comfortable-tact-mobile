@@ -1056,40 +1056,53 @@ class MainActivity : AppCompatActivity() {
                         return
                     }
 
-                    webView.scrollTo(0, curY)
+                    val targetCssY = (curY / cssToPx).toInt()
+                    webView.evaluateJavascript(
+                        "(function(){window.scrollTo(0, $targetCssY); return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;})();",
+                        null
+                    )
                     webView.postDelayed({
                         if (isFinishing || isDestroyed) {
                             finishAll()
                             return@postDelayed
                         }
-                        val actualY = webView.scrollY
-                        val srcTop = (curY - actualY).coerceIn(0, viewH - 1)
-                        val remainingInChunk = (chunkStartY + currentChunkH) - curY
-                        val drawH = (viewH - srcTop).coerceAtMost(remainingInChunk).coerceAtLeast(1)
+                        webView.evaluateJavascript(
+                            "(function(){return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;})();"
+                        ) { rawScrollY ->
+                            if (isFinishing || isDestroyed) {
+                                finishAll()
+                                return@evaluateJavascript
+                            }
+                            val jsScrollY = rawScrollY?.trim()?.toFloatOrNull() ?: (webView.scrollY / cssToPx)
+                            val actualY = (jsScrollY * cssToPx).toInt()
+                            val srcTop = (curY - actualY).coerceIn(0, viewH - 1)
+                            val remainingInChunk = (chunkStartY + currentChunkH) - curY
+                            val drawH = (viewH - srcTop).coerceAtMost(remainingInChunk).coerceAtLeast(1)
 
-                        val tile = try {
-                            Bitmap.createBitmap(viewW, viewH, Bitmap.Config.ARGB_8888)
-                        } catch (_: OutOfMemoryError) {
-                            null
+                            val tile = try {
+                                Bitmap.createBitmap(viewW, viewH, Bitmap.Config.ARGB_8888)
+                            } catch (_: OutOfMemoryError) {
+                                null
+                            }
+                            if (tile != null) {
+                                val tc = Canvas(tile)
+                                tc.translate(-webView.scrollX.toFloat(), -webView.scrollY.toFloat())
+                                webView.draw(tc)
+
+                                val localTop = curY - chunkStartY
+                                val srcRect = Rect(0, srcTop, viewW, (srcTop + drawH).coerceAtMost(viewH))
+                                val dstTop = (localTop * outScale).toInt()
+                                val dstBottom = ((localTop + drawH) * outScale).toInt()
+                                    .coerceAtMost(currentChunkBitmap?.height ?: Int.MAX_VALUE)
+                                val dstRect = Rect(0, dstTop, outW, dstBottom)
+                                currentChunkCanvas?.drawBitmap(tile, srcRect, dstRect, null)
+                                tile.recycle()
+                            }
+
+                            curY += drawH
+                            captureNextStep()
                         }
-                        if (tile != null) {
-                            val tc = Canvas(tile)
-                            tc.translate(-webView.scrollX.toFloat(), -actualY.toFloat())
-                            webView.draw(tc)
-
-                            val localTop = curY - chunkStartY
-                            val srcRect = Rect(0, srcTop, viewW, (srcTop + drawH).coerceAtMost(viewH))
-                            val dstTop = (localTop * outScale).toInt()
-                            val dstBottom = ((localTop + drawH) * outScale).toInt()
-                                .coerceAtMost(currentChunkBitmap?.height ?: Int.MAX_VALUE)
-                            val dstRect = Rect(0, dstTop, outW, dstBottom)
-                            currentChunkCanvas?.drawBitmap(tile, srcRect, dstRect, null)
-                            tile.recycle()
-                        }
-
-                        curY += drawH
-                        captureNextStep()
-                    }, 75L)
+                    }, 85L)
                 }
 
                 captureNextStep()
