@@ -874,47 +874,94 @@ class MainActivity : AppCompatActivity() {
         val savedScrollX = webView.scrollX
         val savedScrollY = webView.scrollY
 
-        // キャプチャ中だけ TACT 上部の青いヘッダーバー、右下ボタン、および AE3 等の固定上下バー (position: fixed / sticky) を除外
+        // キャプチャ中だけ TACT 上部の青いヘッダーバー、右下ボタン、および AE3 等の固定上下バー（iframe 内含む）を確実に除外
         val hideChromeJs = """
             (function(){
-              if (!document.getElementById('ctm-capture-hide')) {
-                var s = document.createElement('style');
-                s.id = 'ctm-capture-hide';
-                s.textContent = '.Mrphs-topHeader,#headerMax,#mastLogin,#ctm-fab{display:none!important;}';
-                (document.head || document.documentElement).appendChild(s);
+              function collectDocs(doc, out) {
+                if (!doc || out.indexOf(doc) >= 0) return;
+                out.push(doc);
+                try {
+                  var frames = doc.querySelectorAll('iframe, frame');
+                  for (var i = 0; i < frames.length; i++) {
+                    try {
+                      if (frames[i].contentDocument) collectDocs(frames[i].contentDocument, out);
+                    } catch (e) {}
+                  }
+                } catch (e) {}
               }
-              var hidden = [];
-              var vh = window.innerHeight || document.documentElement.clientHeight || 800;
-              var all = document.querySelectorAll('body *');
-              for (var i = 0; i < all.length; i++) {
-                var el = all[i];
-                var cs = window.getComputedStyle(el);
-                if (!cs) continue;
-                if (cs.position === 'fixed' || cs.position === 'sticky') {
+              var docs = [];
+              collectDocs(document, docs);
+              for (var d = 0; d < docs.length; d++) {
+                var doc = docs[d];
+                var win = doc.defaultView || window;
+                var vw = win.innerWidth || (doc.documentElement && doc.documentElement.clientWidth) || 390;
+                var vh = win.innerHeight || (doc.documentElement && doc.documentElement.clientHeight) || 800;
+                if (!doc.getElementById('ctm-capture-hide')) {
+                  var s = doc.createElement('style');
+                  s.id = 'ctm-capture-hide';
+                  s.textContent = '.Mrphs-topHeader,#headerMax,#mastLogin,#ctm-fab{display:none!important;}.ctm-capture-hide-el,.ctm-capture-hide-el *{visibility:hidden!important;opacity:0!important;}';
+                  (doc.head || doc.documentElement).appendChild(s);
+                }
+                var all = doc.querySelectorAll('body *');
+                for (var i = 0; i < all.length; i++) {
+                  var el = all[i];
+                  var cs = null;
+                  try { cs = win.getComputedStyle(el); } catch (e) {}
+                  if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
                   var r = el.getBoundingClientRect();
-                  // 画面全体コンテナは残し、上下の固定ナビ・バー類（画面高の45%以下）のみ一時非表示
-                  if (r.height > 0 && r.height <= vh * 0.45) {
-                    hidden.push([el, el.style.visibility, el.style.getPropertyPriority('visibility')]);
-                    el.style.setProperty('visibility', 'hidden', 'important');
+                  if (r.height <= 0 || r.width <= 0) continue;
+                  var hide = false;
+                  // 1. position: fixed / sticky の上下バー（画面高の 45% 以下）
+                  if ((cs.position === 'fixed' || cs.position === 'sticky') && r.height <= vh * 0.45) {
+                    hide = true;
+                  }
+                  // 2. position: absolute で画面の上端または下端に張り付く横長バー
+                  if (!hide && cs.position === 'absolute' && r.width >= vw * 0.65 && r.height <= 140 && (r.top <= 6 || r.bottom >= vh - 6)) {
+                    hide = true;
+                  }
+                  // 3. AE3 特有の「本文 / 問題」バーや「戻る / 次へ / 採点」バーを形状とテキストで検出
+                  if (!hide && r.width >= vw * 0.55 && r.height <= 140 && (r.top <= 120 || r.bottom >= vh - 150)) {
+                    var txt = (el.innerText || '').trim();
+                    if (txt.length > 0 && txt.length <= 40) {
+                      var hasPassageProblem = txt.indexOf('本文') >= 0 && txt.indexOf('問題') >= 0;
+                      var navHits = (txt.indexOf('戻る') >= 0 ? 1 : 0) + (txt.indexOf('次へ') >= 0 ? 1 : 0) + (txt.indexOf('採点') >= 0 ? 1 : 0);
+                      if (hasPassageProblem || navHits >= 2) {
+                        hide = true;
+                      }
+                    }
+                  }
+                  if (hide) {
+                    el.classList.add('ctm-capture-hide-el');
                   }
                 }
               }
-              window.__CTM_CAPTURE_HIDDEN__ = hidden;
             })();
         """.trimIndent()
         val restoreChromeJs = """
             (function(){
-              var s = document.getElementById('ctm-capture-hide');
-              if (s) s.remove();
-              var list = window.__CTM_CAPTURE_HIDDEN__ || [];
-              for (var i = 0; i < list.length; i++) {
-                var item = list[i];
-                if (item && item[0]) {
-                  if (item[1]) item[0].style.setProperty('visibility', item[1], item[2] || '');
-                  else item[0].style.removeProperty('visibility');
+              function collectDocs(doc, out) {
+                if (!doc || out.indexOf(doc) >= 0) return;
+                out.push(doc);
+                try {
+                  var frames = doc.querySelectorAll('iframe, frame');
+                  for (var i = 0; i < frames.length; i++) {
+                    try {
+                      if (frames[i].contentDocument) collectDocs(frames[i].contentDocument, out);
+                    } catch (e) {}
+                  }
+                } catch (e) {}
+              }
+              var docs = [];
+              collectDocs(document, docs);
+              for (var d = 0; d < docs.length; d++) {
+                var doc = docs[d];
+                var s = doc.getElementById('ctm-capture-hide');
+                if (s) s.remove();
+                var els = doc.querySelectorAll('.ctm-capture-hide-el');
+                for (var i = 0; i < els.length; i++) {
+                  els[i].classList.remove('ctm-capture-hide-el');
                 }
               }
-              window.__CTM_CAPTURE_HIDDEN__ = [];
             })();
         """.trimIndent()
 
