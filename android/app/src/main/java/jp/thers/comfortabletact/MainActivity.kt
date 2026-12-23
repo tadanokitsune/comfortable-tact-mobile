@@ -889,14 +889,28 @@ class MainActivity : AppCompatActivity() {
                   }
                 } catch (e) {}
               }
-              function getCombinedText(el) {
-                var t = (el.innerText || '').trim();
-                var inputs = el.querySelectorAll('input[type="button"], input[type="submit"], button');
-                for (var k = 0; k < inputs.length; k++) {
-                  var v = (inputs[k].value || inputs[k].innerText || '').trim();
-                  if (v) t += ' ' + v;
+              function getButtonLabel(el) {
+                if (!el) return '';
+                var tag = (el.tagName || '').toUpperCase();
+                if (tag === 'INPUT') return (el.value || '').trim();
+                var t = (el.innerText || el.textContent || '').trim();
+                return t.length <= 16 ? t : '';
+              }
+              function hideEnclosingBar(el, maxH) {
+                var target = el;
+                var cur = el;
+                while (cur && cur.tagName !== 'BODY' && cur.tagName !== 'HTML') {
+                  var r = cur.getBoundingClientRect();
+                  if (r.height > 0 && r.height <= maxH) {
+                    target = cur;
+                  } else if (r.height > maxH) {
+                    break;
+                  }
+                  cur = cur.parentElement;
                 }
-                return t.trim();
+                if (target) {
+                  target.classList.add('ctm-capture-none-el');
+                }
               }
               var docs = [];
               collectDocs(document, docs);
@@ -911,14 +925,32 @@ class MainActivity : AppCompatActivity() {
                   s.textContent = '.Mrphs-topHeader,#headerMax,#mastLogin,#ctm-fab{display:none!important;}.ctm-capture-hide-el,.ctm-capture-hide-el *{visibility:hidden!important;opacity:0!important;}.ctm-capture-none-el{display:none!important;}';
                   (doc.head || doc.documentElement).appendChild(s);
                 }
+                // フレーム自体がバー専用（高さ 150px 以下）なら中身ごと非表示
+                if (d > 0 && vh > 0 && vh <= 150) {
+                  if (doc.body) doc.body.classList.add('ctm-capture-none-el');
+                }
                 // 上下端に置かれたバー専用 iframe/frame 自体を隠す
                 var frames = doc.querySelectorAll('iframe, frame');
                 for (var fi = 0; fi < frames.length; fi++) {
                   var fr = frames[fi].getBoundingClientRect();
-                  if (fr.height > 0 && fr.height <= 140 && fr.width >= vw * 0.6 && (fr.top <= 10 || fr.bottom >= vh - 10)) {
+                  if (fr.height > 0 && fr.height <= 150 && fr.width >= vw * 0.6 && (fr.top <= 12 || fr.bottom >= vh - 12)) {
                     frames[fi].classList.add('ctm-capture-hide-el');
                   }
                 }
+                // 1. 「採点」「戻る」「次へ」「本文」「問題」ボタンを起点に、その親バー枠（高さ 150px 以下）を逆算して確実に非表示
+                var navButtons = doc.querySelectorAll('button, input[type="button"], input[type="submit"], a, span, div');
+                for (var bi = 0; bi < navButtons.length; bi++) {
+                  var b = navButtons[bi];
+                  if (b.children && b.children.length > 2) continue;
+                  var lbl = getButtonLabel(b);
+                  if (lbl === '採点' || lbl === '戻る' || lbl === '次へ' || lbl === '本文' || lbl === '問題') {
+                    var br = b.getBoundingClientRect();
+                    if (br.height > 0 && br.height <= 90 && (br.top <= 140 || br.bottom >= vh - 160)) {
+                      hideEnclosingBar(b, 150);
+                    }
+                  }
+                }
+                // 2. position: fixed / sticky / absolute の上下固定バーを除外
                 var all = doc.querySelectorAll('body *');
                 for (var i = 0; i < all.length; i++) {
                   var el = all[i];
@@ -927,34 +959,12 @@ class MainActivity : AppCompatActivity() {
                   if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
                   var r = el.getBoundingClientRect();
                   if (r.height <= 0 || r.width <= 0) continue;
-                  // 1. position: fixed / sticky の上下バー（画面高の 45% 以下）
                   if ((cs.position === 'fixed' || cs.position === 'sticky') && r.height <= vh * 0.45) {
                     el.classList.add('ctm-capture-none-el');
                     continue;
                   }
-                  // 2. position: absolute で画面の上端または下端に張り付く横長バー
                   if (cs.position === 'absolute' && r.width >= vw * 0.6 && r.height <= 150 && (r.top <= 12 || r.bottom >= vh - 12)) {
                     el.classList.add('ctm-capture-none-el');
-                    continue;
-                  }
-                  // 3. AE3 特有の「本文 / 問題」バーや「戻る / 次へ / 採点」バーを input.value も含めて検出
-                  if (r.width >= vw * 0.5 && r.height <= 150) {
-                    var txt = getCombinedText(el);
-                    if (txt.length > 0 && txt.length <= 60) {
-                      var hasPassageProblem = txt.indexOf('本文') >= 0 && txt.indexOf('問題') >= 0;
-                      var navHits = (txt.indexOf('戻る') >= 0 ? 1 : 0) + (txt.indexOf('次へ') >= 0 ? 1 : 0) + (txt.indexOf('採点') >= 0 ? 1 : 0);
-                      if (hasPassageProblem || navHits >= 2) {
-                        el.classList.add('ctm-capture-none-el');
-                        // 親要素も同じ高さのバー枠（背景色付きコンテナ）なら一緒に隠す
-                        var p = el.parentElement;
-                        if (p && p.tagName !== 'BODY' && p.tagName !== 'HTML') {
-                          var pr = p.getBoundingClientRect();
-                          if (pr.height > 0 && pr.height <= 150) {
-                            p.classList.add('ctm-capture-none-el');
-                          }
-                        }
-                      }
-                    }
                   }
                 }
               }
@@ -980,6 +990,7 @@ class MainActivity : AppCompatActivity() {
                 var doc = docs[d];
                 var s = doc.getElementById('ctm-capture-hide');
                 if (s) s.remove();
+                if (doc.body) doc.body.classList.remove('ctm-capture-none-el');
                 var els = doc.querySelectorAll('.ctm-capture-hide-el, .ctm-capture-none-el');
                 for (var i = 0; i < els.length; i++) {
                   els[i].classList.remove('ctm-capture-hide-el');

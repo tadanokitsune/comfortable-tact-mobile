@@ -3261,3 +3261,132 @@ html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([clas
 #ctm-inline-pdf-sheet.ctm-dark .ctm-inline-pdf-status {
   color: #94a3b8;
 }
+
+/* =========================================================
+   課題の一言メモ＆ピン留め固定（ライト / ダーク / Liquid Glass 対応）
+   ========================================================= */
+.ctm-type-pill.ctm-type-pinned {
+  background: #fef3c7 !important;
+  color: #b45309 !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-type-pill.ctm-type-pinned {
+  background: rgba(245, 158, 11, 0.24) !important;
+  color: #fcd34d !important;
+}
+
+.ctm-card.ctm-card-pinned {
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.12);
+}
+
+.ctm-icon-btn.ctm-pin-active {
+  background: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #b45309 !important;
+}
+
+#ctm-sheet.ctm-dark .ctm-icon-btn.ctm-pin-active {
+  background: rgba(245, 158, 11, 0.22) !important;
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  color: #fde68a !important;
+}
+
+.ctm-pinned-section-heading {
+  cursor: default !important;
+}
+
+.ctm-task-note-box {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  background: rgba(239, 246, 255, 0.9);
+  color: #1e3a8a;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: pointer;
+}
+
+#ctm-sheet.ctm-dark .ctm-task-note-box {
+  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(30, 58, 138, 0.28);
+  color: #dbeafe;
+}
+
+#ctm-note-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483645;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.52);
+}
+
+#ctm-note-modal {
+  width: min(440px, 100%);
+  border-radius: 18px;
+  padding: 16px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+}
+
+#ctm-note-modal.ctm-dark {
+  background: #181d27;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+}
+
+#ctm-note-modal.ctm-glass {
+  background: rgba(248, 251, 255, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
+}
+
+#ctm-note-modal.ctm-glass.ctm-dark {
+  background: rgba(15, 23, 42, 0.86) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
+}
+
+#ctm-note-modal.ctm-glass.ctm-dark .ctm-icon-btn {
+  background-color: rgba(30, 41, 59, 0.78) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+.ctm-note-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+#ctm-note-modal.ctm-dark .ctm-note-textarea {
+  border-color: #475569;
+  background: #0f172a;
+  color: #f1f5f9;
+}
+
+.ctm-note-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}

@@ -50,6 +50,9 @@
     WEB_PDF_META: "ctm_web_pdf_meta_v1",
     REMOTE_NOTICE_CACHE: "ctm_remote_notice_cache_v1",
     DISMISSED_NOTICES: "ctm_dismissed_notices_v1",
+    TASK_NOTES: "ctm_task_notes_v1",
+    PINNED_TASKS: "ctm_pinned_tasks_v1",
+    PINNED_PDFS: "ctm_pinned_pdfs_v1",
   };
 
   // お知らせ一覧（新しい順・最大10件表示）
@@ -231,6 +234,9 @@
     updateStatusText: "",
     remoteNotices: [], // GitHub から取得した有効なリモートお知らせ一覧
     dismissedNoticeIds: loadJSON(STORAGE_KEYS.DISMISSED_NOTICES, {}),
+    taskNotes: loadJSON(STORAGE_KEYS.TASK_NOTES, {}),
+    pinnedTasks: loadJSON(STORAGE_KEYS.PINNED_TASKS, {}),
+    pinnedPdfs: loadJSON(STORAGE_KEYS.PINNED_PDFS, {}),
     selectedPdfFolder: "__ALL__",
     collapsedPdfFolders: {}, // { [folderName]: true }
     editingPdfFolderId: null,
@@ -1891,12 +1897,21 @@
       return;
     }
 
+    // ピン留めされた課題を一覧の一番上に固定表示（元の締切順は維持）
+    filtered.sort((a, b) => {
+      const pa = state.pinnedTasks[a.id] ? 1 : 0;
+      const pb = state.pinnedTasks[b.id] ? 1 : 0;
+      return pb - pa;
+    });
+
     filtered.forEach((task) => {
       const isDone = isTaskDone(task);
+      const isPinned = Boolean(state.pinnedTasks[task.id]);
+      const noteText = (state.taskNotes[task.id] || "").trim();
       const level = getUrgencyLevel(task.dueMs, now);
 
       const card = document.createElement("div");
-      card.className = `ctm-card ctm-level-${level}${isDone ? " ctm-card-done" : ""}`;
+      card.className = `ctm-card ctm-level-${level}${isDone ? " ctm-card-done" : ""}${isPinned ? " ctm-card-pinned" : ""}`;
 
       const check = document.createElement("input");
       check.type = "checkbox";
@@ -1918,6 +1933,13 @@
 
       const meta = document.createElement("div");
       meta.className = "ctm-card-meta";
+
+      if (isPinned) {
+        const pinPill = document.createElement("span");
+        pinPill.className = "ctm-type-pill ctm-type-pinned";
+        pinPill.textContent = "📌 固定";
+        meta.appendChild(pinPill);
+      }
 
       const typePill = document.createElement("span");
       typePill.className = `ctm-type-pill${task.type === "quiz" ? " ctm-type-quiz" : ""}`;
@@ -1978,10 +2000,42 @@
       body.appendChild(titleLink);
       body.appendChild(dueRow);
 
-      if (task.isManual) {
-        const manualActions = document.createElement("div");
-        manualActions.className = "ctm-manual-actions";
+      // 一言メモ表示（タップで編集可能）
+      if (noteText) {
+        const noteBox = document.createElement("button");
+        noteBox.type = "button";
+        noteBox.className = "ctm-task-note-box";
+        noteBox.textContent = `📝 ${noteText}`;
+        noteBox.addEventListener("click", () => openTaskNoteModal(task));
+        body.appendChild(noteBox);
+      }
 
+      const taskActions = document.createElement("div");
+      taskActions.className = "ctm-manual-actions";
+
+      const pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.className = `ctm-icon-btn ctm-mini-btn${isPinned ? " ctm-pin-active" : ""}`;
+      pinBtn.textContent = isPinned ? "📌 固定中" : "📌 ピン";
+      pinBtn.addEventListener("click", () => {
+        if (state.pinnedTasks[task.id]) {
+          delete state.pinnedTasks[task.id];
+        } else {
+          state.pinnedTasks[task.id] = true;
+        }
+        saveJSON(STORAGE_KEYS.PINNED_TASKS, state.pinnedTasks);
+        renderTaskList();
+      });
+      taskActions.appendChild(pinBtn);
+
+      const noteBtn = document.createElement("button");
+      noteBtn.type = "button";
+      noteBtn.className = "ctm-icon-btn ctm-mini-btn";
+      noteBtn.textContent = noteText ? "📝 メモ編集" : "📝 メモ";
+      noteBtn.addEventListener("click", () => openTaskNoteModal(task));
+      taskActions.appendChild(noteBtn);
+
+      if (task.isManual) {
         const editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.className = "ctm-icon-btn ctm-mini-btn";
@@ -2000,17 +2054,101 @@
             delete state.doneMap[task.id];
             saveJSON(STORAGE_KEYS.DONE, state.doneMap);
           }
+          if (state.taskNotes[task.id] !== undefined) {
+            delete state.taskNotes[task.id];
+            saveJSON(STORAGE_KEYS.TASK_NOTES, state.taskNotes);
+          }
+          if (state.pinnedTasks[task.id] !== undefined) {
+            delete state.pinnedTasks[task.id];
+            saveJSON(STORAGE_KEYS.PINNED_TASKS, state.pinnedTasks);
+          }
           refreshTasksWithManual();
         });
 
-        manualActions.appendChild(editBtn);
-        manualActions.appendChild(delBtn);
-        body.appendChild(manualActions);
+        taskActions.appendChild(editBtn);
+        taskActions.appendChild(delBtn);
       }
+
+      body.appendChild(taskActions);
 
       card.appendChild(check);
       card.appendChild(body);
       listEl.appendChild(card);
+    });
+  }
+
+  // =========================================================
+  // 課題の一言メモ編集モーダル（ライト / ダーク / Liquid Glass 対応）
+  // =========================================================
+  function openTaskNoteModal(task) {
+    const old = document.getElementById("ctm-note-backdrop");
+    if (old) old.remove();
+
+    const mode = state.notifySettings.themeMode || "auto";
+    const prefersDark =
+      window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDark = mode === "dark" || (mode === "auto" && prefersDark);
+    const isGlass = Boolean(state.notifySettings.liquidGlassEnabled);
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "ctm-note-backdrop";
+    backdrop.className = "ctm-modal-backdrop ctm-open";
+
+    const modal = document.createElement("div");
+    modal.id = "ctm-note-modal";
+    modal.className = `ctm-modal-box${isDark ? " ctm-dark" : ""}${isGlass ? " ctm-glass" : ""}`;
+
+    const currentNote = (state.taskNotes[task.id] || "").trim();
+    modal.innerHTML = `
+      <div class="ctm-modal-head">
+        <h3 class="ctm-modal-title">📝 一言メモ</h3>
+        <button type="button" class="ctm-icon-btn" id="ctm-note-close">閉じる</button>
+      </div>
+      <p class="ctm-settings-desc" id="ctm-note-task-title" style="margin:0 0 8px;font-weight:700;"></p>
+      <textarea id="ctm-note-textarea" class="ctm-note-textarea" rows="3" maxlength="200" placeholder="例: 教科書 p.42 参照 / 途中まで下書き済み"></textarea>
+      <div class="ctm-note-modal-actions">
+        ${currentNote ? '<button type="button" class="ctm-icon-btn ctm-danger-text" id="ctm-note-delete">メモを削除</button>' : '<span></span>'}
+        <button type="button" class="ctm-primary-btn" id="ctm-note-save">保存</button>
+      </div>
+    `;
+
+    modal.querySelector("#ctm-note-task-title").textContent = task.title || "";
+    const ta = modal.querySelector("#ctm-note-textarea");
+    ta.value = currentNote;
+
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+
+    const close = () => backdrop.remove();
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) close();
+    });
+    modal.querySelector("#ctm-note-close").addEventListener("click", close);
+
+    setTimeout(() => {
+      try { ta.focus(); } catch (_) {}
+    }, 60);
+
+    const delBtn = modal.querySelector("#ctm-note-delete");
+    if (delBtn) {
+      delBtn.addEventListener("click", () => {
+        delete state.taskNotes[task.id];
+        saveJSON(STORAGE_KEYS.TASK_NOTES, state.taskNotes);
+        close();
+        renderTaskList();
+      });
+    }
+
+    modal.querySelector("#ctm-note-save").addEventListener("click", () => {
+      const val = (ta.value || "").trim();
+      if (val) {
+        state.taskNotes[task.id] = val;
+      } else {
+        delete state.taskNotes[task.id];
+      }
+      saveJSON(STORAGE_KEYS.TASK_NOTES, state.taskNotes);
+      close();
+      renderTaskList();
     });
   }
 
@@ -2764,6 +2902,70 @@
       card.addEventListener("touchcancel", onEnd);
     }
 
+    // ピン留めされた保存資料があれば一番上に「📌 ピン留め資料」セクションとして固定表示
+    const pinnedPdfItems = list.filter((it) => Boolean(state.pinnedPdfs[it.id]));
+    if (pinnedPdfItems.length > 0 && !state.pdfSelectMode) {
+      const pinHeading = document.createElement("div");
+      pinHeading.className = "ctm-folder-heading ctm-pinned-section-heading";
+      pinHeading.innerHTML = `<span class="ctm-folder-heading-left"><span>📌</span><span>ピン留め資料 (${pinnedPdfItems.length})</span></span>`;
+      container.appendChild(pinHeading);
+
+      pinnedPdfItems.forEach((item) => {
+        const pCard = document.createElement("div");
+        pCard.className = "ctm-card ctm-level-normal ctm-card-pinned";
+
+        const pBody = document.createElement("div");
+        pBody.className = "ctm-card-body";
+
+        const pMeta = document.createElement("div");
+        pMeta.className = "ctm-card-meta";
+        const pPill = document.createElement("span");
+        pPill.className = "ctm-type-pill ctm-type-pinned";
+        pPill.textContent = "📌 ピン留め";
+        pMeta.appendChild(pPill);
+
+        const folderBadge = document.createElement("span");
+        folderBadge.className = "ctm-course-name";
+        folderBadge.textContent = `📁 ${(item.folderName || "未分類").trim() || "未分類"}`;
+        pMeta.appendChild(folderBadge);
+
+        const pTitle = document.createElement("a");
+        pTitle.className = "ctm-task-title";
+        pTitle.href = "#";
+        pTitle.textContent = item.fileName || "document.pdf";
+        pTitle.addEventListener("click", (e) => {
+          e.preventDefault();
+          try {
+            PdfStorageBridge.openFavoritePdf(item.id);
+          } catch (_) {
+          }
+        });
+
+        const pRow = document.createElement("div");
+        pRow.className = "ctm-due-row";
+        const pSize = document.createElement("span");
+        pSize.className = "ctm-due-date";
+        pSize.textContent = item.sizeBytes ? formatFileSize(item.sizeBytes) : "オフラインPDF";
+        const unpinBtn = document.createElement("button");
+        unpinBtn.type = "button";
+        unpinBtn.className = "ctm-icon-btn ctm-pin-active";
+        unpinBtn.textContent = "📌 解除";
+        unpinBtn.addEventListener("click", () => {
+          delete state.pinnedPdfs[item.id];
+          saveJSON(STORAGE_KEYS.PINNED_PDFS, state.pinnedPdfs);
+          renderFavoritePdfs(container);
+        });
+        pRow.appendChild(pSize);
+        pRow.appendChild(unpinBtn);
+
+        pBody.appendChild(pMeta);
+        pBody.appendChild(pTitle);
+        pBody.appendChild(pRow);
+        pCard.appendChild(pBody);
+        container.appendChild(pCard);
+      });
+    }
+
     targetFolders.forEach((fname) => {
       const itemsInFolder = list.filter((it) => ((it.folderName || "未分類").trim() || "未分類") === fname);
       if (itemsInFolder.length === 0) return;
@@ -2876,6 +3078,22 @@
         const actions = document.createElement("div");
         actions.className = "ctm-card-actions";
 
+        const isPdfPinned = Boolean(state.pinnedPdfs[item.id]);
+        const pinPdfBtn = document.createElement("button");
+        pinPdfBtn.type = "button";
+        pinPdfBtn.className = `ctm-icon-btn${isPdfPinned ? " ctm-pin-active" : ""}`;
+        pinPdfBtn.textContent = "📌";
+        pinPdfBtn.setAttribute("aria-label", isPdfPinned ? "ピン留めを解除" : "一番上にピン留め");
+        pinPdfBtn.addEventListener("click", () => {
+          if (state.pinnedPdfs[item.id]) {
+            delete state.pinnedPdfs[item.id];
+          } else {
+            state.pinnedPdfs[item.id] = true;
+          }
+          saveJSON(STORAGE_KEYS.PINNED_PDFS, state.pinnedPdfs);
+          renderFavoritePdfs(container);
+        });
+
         const moveBtn = document.createElement("button");
         moveBtn.type = "button";
         moveBtn.className = "ctm-icon-btn";
@@ -2894,10 +3112,15 @@
             PdfStorageBridge.removeFavoritePdf(item.id);
           } catch (_) {
           }
+          if (state.pinnedPdfs[item.id]) {
+            delete state.pinnedPdfs[item.id];
+            saveJSON(STORAGE_KEYS.PINNED_PDFS, state.pinnedPdfs);
+          }
           renderFavoritePdfs(container);
           injectResourceStarButtons();
         });
 
+        actions.appendChild(pinPdfBtn);
         actions.appendChild(moveBtn);
         actions.appendChild(delBtn);
 
@@ -3829,13 +4052,14 @@
         node.id === "ctm-ios-update-backdrop" ||
         node.id === "ctm-manual-task-backdrop" ||
         node.id === "ctm-local-pdf-backdrop" ||
+        node.id === "ctm-note-backdrop" ||
         node.id === "ctm-campusmate-btn" ||
         node.classList?.contains("ctm-campusmate-li") ||
         node.id === "ctm-ae3-btn" ||
         node.classList?.contains("ctm-ae3-li") ||
         node.classList?.contains("ctm-course-badge") ||
         node.classList?.contains("ctm-star-btn") ||
-        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-inline-pdf-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop")
+        node.closest?.("#ctm-fab, #ctm-backdrop, #ctm-sheet, #ctm-inline-pdf-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop, #ctm-note-backdrop")
       );
     };
     const observer = new MutationObserver((mutations) => {
