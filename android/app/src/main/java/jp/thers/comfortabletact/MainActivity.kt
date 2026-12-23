@@ -822,7 +822,6 @@ class MainActivity : AppCompatActivity() {
             tvLoadingText = findViewById(R.id.ae3PdfLoadingText),
             geminiWrap = findViewById(R.id.ae3GeminiWrap),
             geminiToolbar = findViewById(R.id.ae3GeminiToolbar),
-            btnSharePageToGemini = findViewById(R.id.ae3BtnSharePageToGemini),
             btnShareImageToGemini = findViewById(R.id.ae3BtnShareImageToGemini),
             btnGeminiReload = findViewById(R.id.ae3BtnGeminiReload),
             btnGeminiExternal = findViewById(R.id.ae3BtnGeminiExternal),
@@ -843,11 +842,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 startActivity(intent)
             },
-            onRequestShareCurrentPage = { callback ->
-                extractCurrentPageTextForGemini(callback)
-            },
-            onRequestShareCurrentPageImage = { callback ->
-                captureCurrentPageImageForGemini(callback)
+            onRequestShareCurrentPageImages = { callback ->
+                captureCurrentPageImagesForGemini(callback)
             },
             onReturnToMenu = {
                 webView.evaluateJavascript(
@@ -863,164 +859,167 @@ class MainActivity : AppCompatActivity() {
         ae3PdfSheetController.applyTheme(isDarkThemeActive(), isLiquidGlassActive())
     }
 
-    private fun extractCurrentPageTextForGemini(callback: (String) -> Unit) {
-        val js = """
-            (function() {
-              try {
-                var title = document.title || "";
-                var url = location.href || "";
-                var clone = document.body ? document.body.cloneNode(true) : null;
-                var text = "";
-                if (clone) {
-                  var removeSel = '#ctm-fab,#ctm-backdrop,#ctm-sheet,#ctm-inline-pdf-sheet,#ctm-news-backdrop,#ctm-glass-backdrop,#ctm-manual-task-backdrop,#ctm-local-pdf-backdrop,script,style,noscript';
-                  clone.querySelectorAll(removeSel).forEach(function(n){ n.remove(); });
-                  text = (clone.innerText || clone.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
-                }
-                // 同一オリジン iframe 内の本文も可能な範囲で追記
-                var frames = document.querySelectorAll('iframe');
-                for (var i = 0; i < frames.length; i++) {
-                  try {
-                    var fdoc = frames[i].contentDocument;
-                    if (fdoc && fdoc.body) {
-                      var ft = (fdoc.body.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
-                      if (ft.length > 20) {
-                        text += "\n\n---\n" + ft;
-                      }
-                    }
-                  } catch (e) {}
-                }
-                if (text.length > 12000) {
-                  text = text.slice(0, 12000) + "\n...(省略)";
-                }
-                return "【ページタイトル】" + title + "\n【URL】" + url + "\n\n【ページ本文】\n" + text;
-              } catch (e) {
-                return "";
-              }
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(js) { raw ->
-            val decoded = try {
-                if (raw.isNullOrBlank() || raw == "null") {
-                    ""
-                } else {
-                    org.json.JSONArray("[$raw]").optString(0, "")
-                }
-            } catch (_: Exception) {
-                ""
-            }
-            callback(decoded)
-        }
-    }
-
     /**
-     * 現在開いている WebView ページ全体を高精細 PNG 画像として縦結合キャプチャする
+     * 現在開いている WebView ページ全体を、TACT 上部の青いヘッダーバーを除外したうえで
+     * 文字がクッキリ読める高解像度 PNG 画像（長ページ時は最大 4 枚へ自動分割）としてキャプチャする
      */
-    private fun captureCurrentPageImageForGemini(callback: (File?, String?) -> Unit) {
+    private fun captureCurrentPageImagesForGemini(callback: (List<File>, List<String>) -> Unit) {
         val viewW = webView.width
         val viewH = webView.height
         if (viewW <= 0 || viewH <= 0) {
-            callback(null, null)
+            callback(emptyList(), emptyList())
             return
         }
-
-        val scale = webView.scale.takeIf { it > 0f } ?: resources.displayMetrics.density
-        val rawTotalH = (webView.contentHeight * scale).toInt().coerceAtLeast(viewH)
-        // メモリ安全上限: 最大 6 画面分（かつ最大 7200px）
-        val targetTotalH = rawTotalH.coerceAtMost((viewH * 6).coerceAtMost(7200))
-        val outScale = if (viewW > 1080) 1080f / viewW.toFloat() else 1.0f
-        val outW = (viewW * outScale).toInt().coerceAtLeast(1)
-        val outH = (targetTotalH * outScale).toInt().coerceAtLeast(1)
-
-        val fullBitmap = try {
-            Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-        } catch (_: OutOfMemoryError) {
-            callback(null, null)
-            return
-        }
-        val fullCanvas = Canvas(fullBitmap)
-        fullCanvas.drawColor(Color.WHITE)
 
         val savedScrollX = webView.scrollX
         val savedScrollY = webView.scrollY
 
-        // キャプチャ中だけアプリ自前の右下ボタンを一時非表示
-        webView.evaluateJavascript(
-            "var f=document.getElementById('ctm-fab');if(f)f.style.visibility='hidden';",
-            null
-        )
+        // キャプチャ中だけ TACT 上部の青いヘッダーバー（ロゴ・学士帽・鉛筆・ベル等）と右下ボタンを完全に除外
+        val hideChromeJs = """
+            (function(){
+              if (!document.getElementById('ctm-capture-hide')) {
+                var s = document.createElement('style');
+                s.id = 'ctm-capture-hide';
+                s.textContent = '.Mrphs-topHeader,#headerMax,#mastLogin,#ctm-fab{display:none!important;}';
+                (document.head || document.documentElement).appendChild(s);
+              }
+            })();
+        """.trimIndent()
+        val restoreChromeJs = """
+            (function(){
+              var s = document.getElementById('ctm-capture-hide');
+              if (s) s.remove();
+            })();
+        """.trimIndent()
 
-        var curY = 0
-        fun captureNextStep() {
+        webView.evaluateJavascript(hideChromeJs, null)
+
+        // レイアウト再計算を待ってから全体の高さを測り、1 枚あたり最大 1.5 画面分ごとに等倍高解像度で分割キャプチャ
+        webView.postDelayed({
             if (isFinishing || isDestroyed) {
-                fullBitmap.recycle()
-                callback(null, null)
-                return
-            }
-            if (curY >= targetTotalH) {
-                // スクロール位置と FAB を復元
-                webView.scrollTo(savedScrollX, savedScrollY)
-                webView.evaluateJavascript(
-                    "var f=document.getElementById('ctm-fab');if(f)f.style.visibility='';",
-                    null
-                )
-                pdfSaveExecutor.execute {
-                    try {
-                        val dir = File(cacheDir, "gemini_share").apply { mkdirs() }
-                        val outFile = File(dir, "webpage.png")
-                        val baos = ByteArrayOutputStream()
-                        fullBitmap.compress(Bitmap.CompressFormat.PNG, 100, baos)
-                        fullBitmap.recycle()
-                        val bytes = baos.toByteArray()
-                        FileOutputStream(outFile).use { it.write(bytes) }
-                        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                        callback(outFile, b64)
-                    } catch (_: Exception) {
-                        try {
-                            fullBitmap.recycle()
-                        } catch (_: Exception) {
-                        }
-                        callback(null, null)
-                    }
-                }
-                return
+                webView.evaluateJavascript(restoreChromeJs, null)
+                callback(emptyList(), emptyList())
+                return@postDelayed
             }
 
-            webView.scrollTo(0, curY)
-            webView.postDelayed({
-                if (isFinishing || isDestroyed) {
-                    fullBitmap.recycle()
-                    callback(null, null)
-                    return@postDelayed
-                }
-                val actualY = webView.scrollY
-                val srcTop = (curY - actualY).coerceIn(0, viewH - 1)
-                val remaining = targetTotalH - curY
-                val drawH = (viewH - srcTop).coerceAtMost(remaining).coerceAtLeast(1)
+            val scale = webView.scale.takeIf { it > 0f } ?: resources.displayMetrics.density
+            val rawTotalH = (webView.contentHeight * scale).toInt().coerceAtLeast(viewH)
+            // 1 枚あたり最大 1.5 画面分（縦長になりすぎて Gemini 側で縮小・文字潰れするのを防止）、最大 4 枚（6 画面分）
+            val chunkMaxH = (viewH * 1.5f).toInt().coerceAtLeast(viewH)
+            val targetTotalH = rawTotalH.coerceAtMost(chunkMaxH * 4)
+            // 端末ネイティブ解像度をそのまま維持（最大 1440px 幅まで等倍）
+            val outScale = if (viewW > 1440) 1440f / viewW.toFloat() else 1.0f
+            val outW = (viewW * outScale).toInt().coerceAtLeast(1)
 
-                val tile = try {
-                    Bitmap.createBitmap(viewW, viewH, Bitmap.Config.ARGB_8888)
+            val chunkBitmaps = mutableListOf<Bitmap>()
+            var chunkStartY = 0
+            var currentChunkBitmap: Bitmap? = null
+            var currentChunkCanvas: Canvas? = null
+            var currentChunkH = 0
+            var curY = 0
+
+            fun ensureChunkFor(y: Int): Boolean {
+                if (currentChunkBitmap != null && y < chunkStartY + currentChunkH) return true
+                chunkStartY = y
+                currentChunkH = (targetTotalH - chunkStartY).coerceAtMost(chunkMaxH).coerceAtLeast(1)
+                val outH = (currentChunkH * outScale).toInt().coerceAtLeast(1)
+                val bmp = try {
+                    Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
                 } catch (_: OutOfMemoryError) {
                     null
+                } ?: return false
+                val c = Canvas(bmp)
+                c.drawColor(Color.WHITE)
+                chunkBitmaps.add(bmp)
+                currentChunkBitmap = bmp
+                currentChunkCanvas = c
+                return true
+            }
+
+            fun finishAll() {
+                webView.scrollTo(savedScrollX, savedScrollY)
+                webView.evaluateJavascript(restoreChromeJs, null)
+                if (chunkBitmaps.isEmpty()) {
+                    callback(emptyList(), emptyList())
+                    return
                 }
-                if (tile != null) {
-                    val tc = Canvas(tile)
-                    tc.translate(-webView.scrollX.toFloat(), -actualY.toFloat())
-                    webView.draw(tc)
+                pdfSaveExecutor.execute {
+                    val outFiles = mutableListOf<File>()
+                    val b64List = mutableListOf<String>()
+                    try {
+                        val dir = File(cacheDir, "gemini_share").apply { mkdirs() }
+                        dir.listFiles()?.forEach { it.delete() }
+                        chunkBitmaps.forEachIndexed { index, bmp ->
+                            val outFile = File(dir, "webpage_${index + 1}.png")
+                            val baos = ByteArrayOutputStream()
+                            bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                            bmp.recycle()
+                            val bytes = baos.toByteArray()
+                            FileOutputStream(outFile).use { it.write(bytes) }
+                            outFiles.add(outFile)
+                            b64List.add(Base64.encodeToString(bytes, Base64.NO_WRAP))
+                        }
+                        callback(outFiles, b64List)
+                    } catch (_: Exception) {
+                        chunkBitmaps.forEach {
+                            try {
+                                if (!it.isRecycled) it.recycle()
+                            } catch (_: Exception) {
+                            }
+                        }
+                        callback(emptyList(), emptyList())
+                    }
+                }
+            }
 
-                    val srcRect = Rect(0, srcTop, viewW, (srcTop + drawH).coerceAtMost(viewH))
-                    val dstTop = (curY * outScale).toInt()
-                    val dstBottom = ((curY + drawH) * outScale).toInt().coerceAtMost(outH)
-                    val dstRect = Rect(0, dstTop, outW, dstBottom)
-                    fullCanvas.drawBitmap(tile, srcRect, dstRect, null)
-                    tile.recycle()
+            fun captureNextStep() {
+                if (isFinishing || isDestroyed || curY >= targetTotalH) {
+                    finishAll()
+                    return
+                }
+                if (!ensureChunkFor(curY)) {
+                    finishAll()
+                    return
                 }
 
-                curY += drawH
-                captureNextStep()
-            }, 65L)
-        }
+                webView.scrollTo(0, curY)
+                webView.postDelayed({
+                    if (isFinishing || isDestroyed) {
+                        finishAll()
+                        return@postDelayed
+                    }
+                    val actualY = webView.scrollY
+                    val srcTop = (curY - actualY).coerceIn(0, viewH - 1)
+                    val remainingInChunk = (chunkStartY + currentChunkH) - curY
+                    val drawH = (viewH - srcTop).coerceAtMost(remainingInChunk).coerceAtLeast(1)
 
-        captureNextStep()
+                    val tile = try {
+                        Bitmap.createBitmap(viewW, viewH, Bitmap.Config.ARGB_8888)
+                    } catch (_: OutOfMemoryError) {
+                        null
+                    }
+                    if (tile != null) {
+                        val tc = Canvas(tile)
+                        tc.translate(-webView.scrollX.toFloat(), -actualY.toFloat())
+                        webView.draw(tc)
+
+                        val localTop = curY - chunkStartY
+                        val srcRect = Rect(0, srcTop, viewW, (srcTop + drawH).coerceAtMost(viewH))
+                        val dstTop = (localTop * outScale).toInt()
+                        val dstBottom = ((localTop + drawH) * outScale).toInt()
+                            .coerceAtMost(currentChunkBitmap?.height ?: Int.MAX_VALUE)
+                        val dstRect = Rect(0, dstTop, outW, dstBottom)
+                        currentChunkCanvas?.drawBitmap(tile, srcRect, dstRect, null)
+                        tile.recycle()
+                    }
+
+                    curY += drawH
+                    captureNextStep()
+                }, 65L)
+            }
+
+            captureNextStep()
+        }, 90L)
     }
 
     private fun launchAe3LocalPdfPicker() {

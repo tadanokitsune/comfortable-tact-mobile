@@ -70,7 +70,6 @@ class Ae3PdfSheetController(
     private val tvLoadingText: TextView,
     private val geminiWrap: LinearLayout,
     private val geminiToolbar: LinearLayout,
-    private val btnSharePageToGemini: TextView,
     private val btnShareImageToGemini: TextView,
     private val btnGeminiReload: TextView,
     private val btnGeminiExternal: TextView,
@@ -79,8 +78,7 @@ class Ae3PdfSheetController(
     private val onBackToTact: () -> Unit,
     private val onRequestLocalPdfPick: () -> Unit,
     private val onRequestOpenFullscreen: (localPath: String, pdfUrl: String, fileName: String, folderName: String) -> Unit,
-    private val onRequestShareCurrentPage: (callback: (String) -> Unit) -> Unit,
-    private val onRequestShareCurrentPageImage: (callback: (File?, String?) -> Unit) -> Unit,
+    private val onRequestShareCurrentPageImages: (callback: (List<File>, List<String>) -> Unit) -> Unit,
     private val onReturnToMenu: () -> Unit,
     private val onSheetVisibilityChanged: (Boolean) -> Unit
 ) {
@@ -199,9 +197,6 @@ class Ae3PdfSheetController(
         }
         btnPickLocalPdf.setOnClickListener {
             onRequestLocalPdfPick()
-        }
-        btnSharePageToGemini.setOnClickListener {
-            shareCurrentPageToGemini()
         }
         btnShareImageToGemini.setOnClickListener {
             shareCurrentPageImageToGemini()
@@ -388,113 +383,51 @@ class Ae3PdfSheetController(
         geminiWebView.loadUrl(GEMINI_HOME_URL)
     }
 
-    private fun shareCurrentPageToGemini() {
-        onRequestShareCurrentPage { pageText ->
-            sheetContainer.post {
-                val trimmed = pageText.trim()
-                if (trimmed.isEmpty()) {
-                    Toast.makeText(context, "ページ内容を取得できませんでした", Toast.LENGTH_SHORT).show()
-                    return@post
-                }
-
-                // 1. まず確実にクリップボードへコピー（貼り付けフォールバック用）
-                try {
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("Webページ内容", trimmed))
-                } catch (_: Exception) {
-                }
-
-                // 2. シート内の Gemini 入力欄へ自動セットを試みる（自動送信はせずユーザーが質問を追記できる）
-                if (!isGeminiWebViewInitialized) {
-                    Toast.makeText(context, "ページ内容をコピーしました", Toast.LENGTH_SHORT).show()
-                    return@post
-                }
-                val quoted = JSONObject.quote(trimmed)
-                val injectJs = """
-                    (function() {
-                      var text = $quoted;
-                      var el = document.querySelector('rich-textarea .ql-editor')
-                        || document.querySelector('div[contenteditable="true"][role="textbox"]')
-                        || document.querySelector('div[contenteditable="true"]')
-                        || document.querySelector('textarea');
-                      if (!el) return "NOT_FOUND";
-                      el.focus();
-                      if (el.tagName === 'TEXTAREA') {
-                        el.value = text + "\n\n";
-                        el.dispatchEvent(new Event('input', { bubbles: true }));
-                        return "OK";
-                      }
-                      try {
-                        var sel = window.getSelection();
-                        var range = document.createRange();
-                        range.selectNodeContents(el);
-                        range.collapse(false);
-                        sel.removeAllRanges();
-                        sel.addRange(range);
-                        var ok = document.execCommand('insertText', false, text + "\n\n");
-                        if (ok) return "OK";
-                      } catch (e) {}
-                      el.textContent = text + "\n\n";
-                      el.dispatchEvent(new Event('input', { bubbles: true }));
-                      return "OK";
-                    })();
-                """.trimIndent()
-
-                geminiWebView.evaluateJavascript(injectJs) { res ->
-                    val inserted = res != null && res.contains("OK")
-                    val msg = if (inserted) {
-                        "ページ内容を Gemini の入力欄にセットしました"
-                    } else {
-                        "ページ内容をコピーしました。入力欄に長押しして貼り付けてください"
-                    }
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
-
     private fun shareCurrentPageImageToGemini() {
         btnShareImageToGemini.isEnabled = false
         btnShareImageToGemini.text = "撮影中..."
-        onRequestShareCurrentPageImage { imageFile, base64Png ->
+        onRequestShareCurrentPageImages { imageFiles, base64PngList ->
             sheetContainer.post {
                 btnShareImageToGemini.isEnabled = true
-                btnShareImageToGemini.text = "🖼️ 画像共有"
+                btnShareImageToGemini.text = "📸 画面共有"
 
-                if (imageFile == null || base64Png.isNullOrBlank()) {
-                    Toast.makeText(context, "ページの画像化に失敗しました", Toast.LENGTH_SHORT).show()
+                if (imageFiles.isEmpty() || base64PngList.isEmpty()) {
+                    Toast.makeText(context, "画面の画像化に失敗しました", Toast.LENGTH_SHORT).show()
                     return@post
                 }
 
-                // 1. 端末クリップボードにも画像 URI をコピー（手動貼り付けフォールバック用）
+                // 1. 先頭画像を端末クリップボードにもコピー（手動貼り付けフォールバック用）
                 try {
                     val uri = FileProvider.getUriForFile(
                         context.applicationContext,
                         "${context.packageName}.fileprovider",
-                        imageFile
+                        imageFiles.first()
                     )
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newUri(context.contentResolver, "Webページ画像", uri))
+                    cm?.setPrimaryClip(ClipData.newUri(context.contentResolver, "画面共有画像", uri))
                 } catch (_: Exception) {
                 }
 
                 if (!isGeminiWebViewInitialized) {
-                    Toast.makeText(context, "ページ画像をコピーしました", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "画面画像をコピーしました", Toast.LENGTH_SHORT).show()
                     return@post
                 }
 
-                // 2. Gemini の入力欄へ PNG 画像を ClipboardEvent('paste') / drop で自動添付
-                val quotedB64 = JSONObject.quote(base64Png)
+                // 2. 高精細 PNG 画像（長ページ時は文字が潰れないよう自動分割）を Gemini 入力欄へ自動添付
+                val jsonArr = org.json.JSONArray()
+                base64PngList.forEach { jsonArr.put(it) }
                 val pasteImageJs = """
                     (function() {
                       try {
-                        var b64 = $quotedB64;
-                        var bin = atob(b64);
-                        var arr = new Uint8Array(bin.length);
-                        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-                        var file = new File([arr], "webpage.png", { type: "image/png" });
+                        var list = $jsonArr;
                         var dt = new DataTransfer();
-                        dt.items.add(file);
+                        for (var idx = 0; idx < list.length; idx++) {
+                          var bin = atob(list[idx]);
+                          var arr = new Uint8Array(bin.length);
+                          for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                          var name = list.length > 1 ? ("webpage_" + (idx + 1) + ".png") : "webpage.png";
+                          dt.items.add(new File([arr], name, { type: "image/png" }));
+                        }
 
                         var target = document.querySelector('rich-textarea .ql-editor')
                           || document.querySelector('div[contenteditable="true"][role="textbox"]')
@@ -509,8 +442,6 @@ class Ae3PdfSheetController(
                           clipboardData: dt
                         });
                         target.dispatchEvent(pasteEvent);
-
-                        // 一部環境で paste が無視される場合に備えて input[type=file] にも確認
                         return "OK";
                       } catch (e) {
                         return "ERR:" + e.message;
@@ -520,10 +451,11 @@ class Ae3PdfSheetController(
 
                 geminiWebView.evaluateJavascript(pasteImageJs) { res ->
                     val ok = res != null && res.contains("OK")
+                    val countNote = if (base64PngList.size > 1) "（${base64PngList.size}枚に高精細分割）" else ""
                     val msg = if (ok) {
-                        "ページ全体の高精細画像を Gemini に添付しました"
+                        "画面の高精細画像を Gemini に添付しました$countNote"
                     } else {
-                        "ページ画像をコピーしました。入力欄に貼り付けてください"
+                        "画面画像をコピーしました。入力欄に貼り付けてください"
                     }
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
@@ -762,15 +694,10 @@ class Ae3PdfSheetController(
         geminiToolbar.setBackgroundColor(
             if (isDark) Color.parseColor("#111827") else Color.parseColor("#F1F5F9")
         )
-        btnSharePageToGemini.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 999f * density
-            setColor(if (isDark) Color.parseColor("#2563EB") else Color.parseColor("#1A56DB"))
-        }
         btnShareImageToGemini.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 999f * density
-            setColor(if (isDark) Color.parseColor("#0D9488") else Color.parseColor("#0F766E"))
+            setColor(if (isDark) Color.parseColor("#2563EB") else Color.parseColor("#1A56DB"))
         }
 
         // ヘッダー＆サブボタン
