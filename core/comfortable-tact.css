@@ -3390,3 +3390,27 @@ html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([clas
   gap: 8px;
   margin-top: 12px;
 }
+
+/* メニューヘッダーのコンパクトアイコンボタン（Gemini / 📢 / ↺ / ↩） */
+.ctm-header-actions {
+  gap: 6px !important;
+}
+
+.ctm-icon-btn.ctm-header-compact-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 !important;
+  font-size: 16px;
+  line-height: 1;
+  border-radius: 10px;
+}
+
+.ctm-icon-btn.ctm-header-compact-btn svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}

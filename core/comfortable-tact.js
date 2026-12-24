@@ -1442,10 +1442,14 @@
           <span class="ctm-sheet-updated" id="ctm-updated-label">読み込み待機中</span>
         </div>
         <div class="ctm-header-actions">
-          ${window.AndroidTactBridge && typeof window.AndroidTactBridge.openGeminiSheet === "function" ? '<button type="button" class="ctm-icon-btn" id="ctm-gemini-btn">✨AI</button>' : ""}
-          <button type="button" class="ctm-icon-btn" id="ctm-news-btn">📢お知らせ</button>
-          <button type="button" class="ctm-icon-btn" id="ctm-refresh-btn">更新</button>
-          <button type="button" class="ctm-icon-btn" id="ctm-close-btn">閉じる</button>
+          ${
+            window.AndroidTactBridge && typeof window.AndroidTactBridge.openGeminiSheet === "function"
+              ? '<button type="button" class="ctm-icon-btn ctm-header-compact-btn" id="ctm-gemini-btn" title="Gemini" aria-label="Geminiを開く"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><defs><linearGradient id="ctm-gemini-grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4285F4"/><stop offset="55%" stop-color="#9B72CB"/><stop offset="100%" stop-color="#D96570"/></linearGradient></defs><path fill="url(#ctm-gemini-grad)" d="M12 2C12.35 7.2 16.8 11.65 22 12C16.8 12.35 12.35 16.8 12 22C11.65 16.8 7.2 12.35 2 12C7.2 11.65 11.65 7.2 12 2Z"/></svg></button>'
+              : ""
+          }
+          <button type="button" class="ctm-icon-btn ctm-header-compact-btn" id="ctm-news-btn" title="お知らせ" aria-label="お知らせ">📢</button>
+          <button type="button" class="ctm-icon-btn ctm-header-compact-btn" id="ctm-refresh-btn" title="更新" aria-label="更新">↺</button>
+          <button type="button" class="ctm-icon-btn ctm-header-compact-btn" id="ctm-close-btn" title="閉じる" aria-label="閉じる">↩</button>
         </div>
       </div>
       <div class="ctm-status-bar" id="ctm-status-bar"></div>
