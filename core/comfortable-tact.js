@@ -1562,8 +1562,32 @@
     let lockedAxis = null; // "x" | "y" | null
     let startX = 0;
     let startY = 0;
+    let lockOriginX = 0;
     let lastX = 0;
     let startTime = 0;
+    let swipeTabBtns = [];
+    let swipeCurIdx = -1;
+
+    const resetVisualDrag = (animateBack) => {
+      const lens = document.getElementById("ctm-tab-lens");
+      if (lens) {
+        lens.classList.remove("ctm-lens-moving");
+        lens.style.transition = "";
+        lens.style.transform = "";
+      }
+      if (animateBack) {
+        listEl.style.transition = "transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1)";
+        listEl.style.transform = "translateX(0px)";
+        setTimeout(() => {
+          listEl.style.transition = "";
+          listEl.style.transform = "";
+        }, 290);
+        updateTabLens(false);
+      } else {
+        listEl.style.transition = "";
+        listEl.style.transform = "";
+      }
+    };
 
     listEl.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 1) return;
@@ -1580,14 +1604,19 @@
       lockedAxis = null;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
+      lockOriginX = startX;
       lastX = startX;
       startTime = Date.now();
+      swipeTabBtns = Array.from(document.querySelectorAll("#ctm-tabs .ctm-tab"));
+      swipeCurIdx = swipeTabBtns.findIndex((el) => el.getAttribute("data-tab") === state.activeTab);
     }, { passive: true });
 
     listEl.addEventListener("touchmove", (e) => {
       if (!tracking || e.touches.length !== 1) return;
       if (document.querySelector(".ctm-pdf-card-dragging")) {
         tracking = false;
+        if (lockedAxis === "x") resetVisualDrag(true);
+        lockedAxis = null;
         return;
       }
       const curX = e.touches[0].clientX;
@@ -1601,45 +1630,86 @@
           lockedAxis = "y";
           return;
         }
-        if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        // 少し横スワイプした段階（16px）で即座に指追従スライドを開始
+        if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.25) {
           lockedAxis = "x";
+          lockOriginX = curX;
+          listEl.style.transition = "none";
+          const lens = document.getElementById("ctm-tab-lens");
+          if (lens) {
+            lens.classList.add("ctm-lens-moving");
+            lens.style.transition = "none";
+          }
         }
       }
-      if (lockedAxis === "x" && e.cancelable) {
-        e.preventDefault();
+
+      if (lockedAxis === "x") {
+        if (e.cancelable) e.preventDefault();
+        const effectiveDx = curX - lockOriginX;
+        const canGoNext = effectiveDx < 0 && swipeCurIdx >= 0 && swipeCurIdx < swipeTabBtns.length - 1;
+        const canGoPrev = effectiveDx > 0 && swipeCurIdx > 0;
+        const hasTarget = canGoNext || canGoPrev;
+
+        // 指の動きに合わせて中身をリアルタイムにスライド（端は柔らかいゴム抵抗）
+        const visualShift = hasTarget ? effectiveDx * 0.82 : effectiveDx * 0.22;
+        listEl.style.transform = `translateX(${visualShift}px)`;
+
+        // タブバーのガラスレンズも指の動きにリアルタイム連動＆拡大
+        const lens = document.getElementById("ctm-tab-lens");
+        if (lens && swipeCurIdx >= 0 && swipeTabBtns[swipeCurIdx]) {
+          const curBtn = swipeTabBtns[swipeCurIdx];
+          const curLeft = curBtn.offsetLeft;
+          const curWidth = curBtn.offsetWidth;
+          if (hasTarget) {
+            const targetBtn = swipeTabBtns[canGoNext ? swipeCurIdx + 1 : swipeCurIdx - 1];
+            const denom = Math.max(110, (listEl.clientWidth || 360) * 0.46);
+            const progress = Math.min(1, Math.abs(effectiveDx) / denom);
+            const nextLeft = curLeft + (targetBtn.offsetLeft - curLeft) * progress;
+            const nextWidth = curWidth + (targetBtn.offsetWidth - curWidth) * progress;
+            lens.style.width = `${nextWidth}px`;
+            lens.style.transform = `translateX(${nextLeft}px) scale(1.09, 1.20)`;
+          } else {
+            lens.style.width = `${curWidth}px`;
+            lens.style.transform = `translateX(${curLeft + effectiveDx * 0.06}px) scale(1.04, 1.10)`;
+          }
+        }
       }
     }, { passive: false });
 
     const finishSwipe = () => {
       if (!tracking) return;
       const wasX = lockedAxis === "x";
-      const dx = lastX - startX;
+      const effectiveDx = lastX - lockOriginX;
       const dt = Math.max(1, Date.now() - startTime);
       tracking = false;
       lockedAxis = null;
 
       if (!wasX) return;
-      if (Math.abs(dx) < 48 && !(Math.abs(dx) >= 28 && dt < 220)) return;
 
-      const tabNames = Array.from(document.querySelectorAll("#ctm-tabs .ctm-tab"))
-        .map((el) => el.getAttribute("data-tab"))
-        .filter(Boolean);
-      const curIdx = tabNames.indexOf(state.activeTab);
-      if (curIdx < 0) return;
-
-      if (dx < 0 && curIdx < tabNames.length - 1) {
-        // 左スワイプ → 次のタブへ
-        activateTab(tabNames[curIdx + 1], "left");
-      } else if (dx > 0 && curIdx > 0) {
-        // 右スワイプ → 前のタブへ
-        activateTab(tabNames[curIdx - 1], "right");
+      const shouldSwitch = Math.abs(effectiveDx) >= 44 || (Math.abs(effectiveDx) >= 22 && dt < 220);
+      if (shouldSwitch && swipeCurIdx >= 0) {
+        if (effectiveDx < 0 && swipeCurIdx < swipeTabBtns.length - 1) {
+          resetVisualDrag(false);
+          const nextName = swipeTabBtns[swipeCurIdx + 1].getAttribute("data-tab");
+          if (nextName) activateTab(nextName, "left");
+          return;
+        }
+        if (effectiveDx > 0 && swipeCurIdx > 0) {
+          resetVisualDrag(false);
+          const prevName = swipeTabBtns[swipeCurIdx - 1].getAttribute("data-tab");
+          if (prevName) activateTab(prevName, "right");
+          return;
+        }
       }
+      resetVisualDrag(true);
     };
 
     listEl.addEventListener("touchend", finishSwipe);
     listEl.addEventListener("touchcancel", () => {
+      const wasX = lockedAxis === "x";
       tracking = false;
       lockedAxis = null;
+      if (wasX) resetVisualDrag(true);
     });
   }
 
@@ -4012,6 +4082,9 @@
     if (!bellRaw) return;
 
     const bellTarget = bellRaw.closest("a, button, .Mrphs-bullhorn, [id*='bullhorn'], [class*='bullhorn']") || bellRaw;
+    if (bellTarget && bellTarget.classList) {
+      bellTarget.classList.add("ctm-bell-btn");
+    }
     const parent = bellTarget.parentElement;
     if (!parent) return;
 

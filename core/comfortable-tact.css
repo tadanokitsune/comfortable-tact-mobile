@@ -3534,18 +3534,38 @@ html.ctm-page-dark #mastLogin [id*="bullhorn"] *:not([class*="count"]):not([clas
   animation: ctm-spin-ccw 0.75s linear infinite;
 }
 
-/* Liquid Glass 時の TACT ヘッダーショートカット（学士帽・鉛筆）もガラスカプセル化 */
+/* Liquid Glass 時の TACT ヘッダーショートカット（学士帽・鉛筆・お知らせベル）をすべてお揃いのガラスカプセル化 */
 html.ctm-glass-active #ctm-campusmate-btn.ctm-campusmate-btn,
-html.ctm-glass-active #ctm-ae3-btn.ctm-ae3-btn {
+html.ctm-glass-active #ctm-ae3-btn.ctm-ae3-btn,
+html.ctm-glass-active .Mrphs-topHeader .ctm-bell-btn,
+html.ctm-glass-active.ctm-page-dark .Mrphs-topHeader .ctm-bell-btn,
+html.ctm-glass-active #headerMax .ctm-bell-btn,
+html.ctm-glass-active.ctm-page-dark #headerMax .ctm-bell-btn,
+html.ctm-glass-active #mastLogin .ctm-bell-btn,
+html.ctm-glass-active.ctm-page-dark #mastLogin .ctm-bell-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
   background: rgba(255, 255, 255, 0.16) !important;
-  -webkit-backdrop-filter: blur(10px) saturate(180%);
-  backdrop-filter: blur(10px) saturate(180%);
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(180%) !important;
+  backdrop-filter: blur(10px) saturate(180%) !important;
   border: 1px solid rgba(255, 255, 255, 0.34) !important;
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42) !important;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease !important;
 }
 
 html.ctm-glass-active #ctm-campusmate-btn.ctm-campusmate-btn:active,
-html.ctm-glass-active #ctm-ae3-btn.ctm-ae3-btn:active {
+html.ctm-glass-active #ctm-ae3-btn.ctm-ae3-btn:active,
+html.ctm-glass-active .Mrphs-topHeader .ctm-bell-btn:active,
+html.ctm-glass-active #headerMax .ctm-bell-btn:active,
+html.ctm-glass-active #mastLogin .ctm-bell-btn:active {
   transform: scale(1.10);
   background: rgba(255, 255, 255, 0.28) !important;
+  background-color: rgba(255, 255, 255, 0.28) !important;
 }
