@@ -1529,11 +1529,207 @@
     document.getElementById("ctm-news-btn").addEventListener("click", () => openNewsModal(0));
     setupSheetHandleDrag(sheet);
     setupSheetHorizontalSwipe();
+    setupTabBarGlassSlide();
     document.getElementById("ctm-tabs").addEventListener("click", (e) => {
+      const tabsEl = document.getElementById("ctm-tabs");
+      if (tabsEl && tabsEl.getAttribute("data-ctm-just-slid") === "1") return;
       const btn = e.target.closest(".ctm-tab");
       if (!btn) return;
       activateTab(btn.getAttribute("data-tab"));
     });
+  }
+
+  // タブバー上のガラスレンズを直接指でスライド（左右端に達したら裏のタブバーを自動スクロール）
+  function setupTabBarGlassSlide() {
+    const tabsEl = document.getElementById("ctm-tabs");
+    if (!tabsEl) return;
+
+    let tracking = false;
+    let sliding = false;
+    let startX = 0;
+    let startY = 0;
+    let lastClientX = 0;
+    let tabMetrics = [];
+    let barRect = null;
+    let baseLensWidth = 60;
+    let hoveredIdx = -1;
+    let edgeRafId = 0;
+
+    const stopEdgeScroll = () => {
+      if (edgeRafId) {
+        cancelAnimationFrame(edgeRafId);
+        edgeRafId = 0;
+      }
+    };
+
+    const updateLensAtClientX = (clientX) => {
+      const lens = document.getElementById("ctm-tab-lens");
+      if (!lens || !barRect || tabMetrics.length === 0) return;
+
+      const localX = clientX - barRect.left;
+      const firstM = tabMetrics[0];
+      const lastM = tabMetrics[tabMetrics.length - 1];
+      const rawContentX = localX + tabsEl.scrollLeft;
+      const clampedX = Math.max(firstM.center, Math.min(lastM.center, rawContentX));
+
+      // 最も近いタブを判定してリアルタイムに文字ハイライト
+      let nearestIdx = 0;
+      let minDist = Infinity;
+      for (let i = 0; i < tabMetrics.length; i++) {
+        const d = Math.abs(clampedX - tabMetrics[i].center);
+        if (d < minDist) {
+          minDist = d;
+          nearestIdx = i;
+        }
+      }
+      if (nearestIdx !== hoveredIdx) {
+        hoveredIdx = nearestIdx;
+        tabMetrics.forEach((m, i) => {
+          m.el.classList.toggle("ctm-active", i === nearestIdx);
+        });
+      }
+
+      // 隣り合うタブの間で幅も滑らかに線形補間し、GPU (translate3d + scale) のみで描画
+      let targetWidth = tabMetrics[nearestIdx].width;
+      for (let i = 0; i < tabMetrics.length - 1; i++) {
+        const a = tabMetrics[i];
+        const b = tabMetrics[i + 1];
+        if (clampedX >= a.center && clampedX <= b.center && b.center > a.center) {
+          const t = (clampedX - a.center) / (b.center - a.center);
+          targetWidth = a.width + (b.width - a.width) * t;
+          break;
+        }
+      }
+
+      const tx = clampedX - baseLensWidth * 0.5;
+      const sx = Math.max(0.5, (targetWidth / baseLensWidth) * 1.10);
+      lens.style.transform = `translate3d(${tx}px, 0, 0) scale(${sx}, 1.24)`;
+    };
+
+    const runEdgeScrollLoop = () => {
+      edgeRafId = 0;
+      if (!sliding || !barRect) return;
+      const maxScroll = tabsEl.scrollWidth - tabsEl.clientWidth;
+      if (maxScroll <= 0) return;
+
+      const EDGE_ZONE = 48;
+      const localX = lastClientX - barRect.left;
+      let speed = 0;
+      if (localX < EDGE_ZONE && tabsEl.scrollLeft > 0) {
+        const ratio = Math.min(1, (EDGE_ZONE - localX) / EDGE_ZONE);
+        speed = -(2.5 + ratio * 8.5);
+      } else if (localX > barRect.width - EDGE_ZONE && tabsEl.scrollLeft < maxScroll) {
+        const ratio = Math.min(1, (localX - (barRect.width - EDGE_ZONE)) / EDGE_ZONE);
+        speed = 2.5 + ratio * 8.5;
+      }
+
+      if (speed !== 0) {
+        tabsEl.scrollLeft = Math.max(0, Math.min(maxScroll, tabsEl.scrollLeft + speed));
+        updateLensAtClientX(lastClientX);
+        edgeRafId = requestAnimationFrame(runEdgeScrollLoop);
+      }
+    };
+
+    tabsEl.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      if (!state.notifySettings || !state.notifySettings.liquidGlassEnabled) {
+        tracking = false;
+        return;
+      }
+      const btns = Array.from(tabsEl.querySelectorAll(".ctm-tab"));
+      if (btns.length === 0) return;
+
+      tracking = true;
+      sliding = false;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      lastClientX = startX;
+      barRect = tabsEl.getBoundingClientRect();
+      tabMetrics = btns.map((el) => ({
+        el,
+        name: el.getAttribute("data-tab"),
+        left: el.offsetLeft,
+        width: el.offsetWidth,
+        center: el.offsetLeft + el.offsetWidth * 0.5,
+      }));
+      hoveredIdx = tabMetrics.findIndex((m) => m.name === state.activeTab);
+      const lens = document.getElementById("ctm-tab-lens");
+      const lensW = lens ? parseFloat(lens.style.width) : 0;
+      baseLensWidth =
+        Number.isFinite(lensW) && lensW > 10
+          ? lensW
+          : (tabMetrics[Math.max(0, hoveredIdx)]?.width || 60);
+    }, { passive: true });
+
+    tabsEl.addEventListener("touchmove", (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const curX = e.touches[0].clientX;
+      const curY = e.touches[0].clientY;
+      const dx = curX - startX;
+      const dy = curY - startY;
+      lastClientX = curX;
+
+      if (!sliding) {
+        if (Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx)) {
+          tracking = false;
+          return;
+        }
+        if (Math.abs(dx) >= 8) {
+          sliding = true;
+          const lens = document.getElementById("ctm-tab-lens");
+          if (lens) {
+            lens.classList.add("ctm-lens-moving");
+            lens.style.transition = "none";
+          }
+        } else {
+          return;
+        }
+      }
+
+      if (e.cancelable) e.preventDefault();
+      updateLensAtClientX(curX);
+      if (!edgeRafId) {
+        const localX = curX - barRect.left;
+        if (localX < 48 || localX > barRect.width - 48) {
+          edgeRafId = requestAnimationFrame(runEdgeScrollLoop);
+        }
+      }
+    }, { passive: false });
+
+    const finishTabSlide = () => {
+      stopEdgeScroll();
+      if (!tracking) return;
+      const wasSliding = sliding;
+      tracking = false;
+      sliding = false;
+      if (!wasSliding) return;
+
+      tabsEl.setAttribute("data-ctm-just-slid", "1");
+      setTimeout(() => tabsEl.removeAttribute("data-ctm-just-slid"), 260);
+
+      const lens = document.getElementById("ctm-tab-lens");
+      if (lens) {
+        lens.classList.remove("ctm-lens-moving");
+        lens.style.transition = "";
+        lens.style.transform = "";
+      }
+
+      const target = hoveredIdx >= 0 ? tabMetrics[hoveredIdx] : null;
+      if (target && target.name && target.name !== state.activeTab) {
+        const prevIdx = tabMetrics.findIndex((m) => m.name === state.activeTab);
+        const dir = prevIdx >= 0 ? (hoveredIdx > prevIdx ? "left" : "right") : "";
+        activateTab(target.name, dir);
+      } else {
+        // 元のタブに戻った場合も綺麗に吸着
+        tabMetrics.forEach((m) => {
+          m.el.classList.toggle("ctm-active", m.name === state.activeTab);
+        });
+        updateTabLens(false);
+      }
+    };
+
+    tabsEl.addEventListener("touchend", finishTabSlide);
+    tabsEl.addEventListener("touchcancel", finishTabSlide);
   }
 
   function activateTab(tabName, slideDir = "") {
