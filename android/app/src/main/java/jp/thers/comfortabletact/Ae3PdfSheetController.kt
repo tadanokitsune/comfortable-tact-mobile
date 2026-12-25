@@ -631,20 +631,20 @@ class Ae3PdfSheetController(
             }
         }
 
-        // シート背景（メニューシートと同じ 26dp 角丸＆縦グラデーション）
-        val r = 26f * density
+        // シート背景（メニューシートと同じ 28dp 角丸＆縦グラデーション。Liquid Glass 時はより透明感と光沢リムを強調）
+        val r = 28f * density
         sheetContainer.background = if (isGlass) {
             val colors = if (isDark) {
-                intArrayOf(Color.parseColor("#EB111827"), Color.parseColor("#F20F172A"))
+                intArrayOf(Color.parseColor("#DC111827"), Color.parseColor("#E60A101E"))
             } else {
-                intArrayOf(Color.parseColor("#EEF8FBFF"), Color.parseColor("#F2ECF4FF"))
+                intArrayOf(Color.parseColor("#DCF8FBFF"), Color.parseColor("#E4EBF5FF"))
             }
             GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
                 setStroke(
                     dp(1.5f).coerceAtLeast(1),
-                    if (isDark) Color.parseColor("#40FFFFFF") else Color.parseColor("#CCFFFFFF")
+                    if (isDark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#E6FFFFFF")
                 )
             }
         } else {

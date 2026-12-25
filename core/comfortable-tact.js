@@ -321,20 +321,23 @@
       startX = e.touches[0].clientX;
       startIdx = Math.max(0, Math.min(maxIdx, getIndex()));
       currentPos = startIdx;
-      thumbEl.style.transition = "none";
+      thumbEl.classList.add("ctm-thumb-sliding");
+      thumbEl.style.transition = "transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background 0.16s ease";
+      thumbEl.style.transform = `translateX(${currentPos * 100}%) scale(1.07, 1.18)`;
     }, { passive: true });
 
     sliderEl.addEventListener("touchmove", (e) => {
       if (!dragging || e.touches.length !== 1) return;
       const dx = e.touches[0].clientX - startX;
-      if (Math.abs(dx) > 6) {
+      if (Math.abs(dx) > 5) {
         moved = true;
         if (e.cancelable) e.preventDefault();
       }
       if (!moved) return;
+      thumbEl.style.transition = "box-shadow 0.16s ease, background 0.16s ease";
       const segWidth = Math.max(32, (sliderEl.clientWidth - 8) / count);
       currentPos = Math.max(0, Math.min(maxIdx, startIdx + dx / segWidth));
-      thumbEl.style.transform = `translateX(${currentPos * 100}%)`;
+      thumbEl.style.transform = `translateX(${currentPos * 100}%) scale(1.09, 1.22)`;
       if (typeof onPreviewIndex === "function") {
         onPreviewIndex(Math.round(currentPos));
       }
@@ -343,6 +346,7 @@
     const finish = () => {
       if (!dragging) return;
       dragging = false;
+      thumbEl.classList.remove("ctm-thumb-sliding");
       thumbEl.style.transition = "";
       thumbEl.style.transform = "";
       if (moved) {
@@ -456,6 +460,7 @@
 
     // TACT ページ本体＆同一オリジン iframe（お知らせ・本日のメッセージ等）もダークモードに連動
     document.documentElement.classList.toggle("ctm-page-dark", isDark);
+    document.documentElement.classList.toggle("ctm-glass-active", isGlass);
     syncIframeDarkTheme(isDark);
     syncAutoDarkWhiteElements(isDark);
 
@@ -522,14 +527,22 @@
     updateTabLens();
   }
 
-  function updateTabLens() {
+  let tabLensMoveTimer = null;
+  function updateTabLens(animatePop = false) {
     const tabsEl = document.getElementById("ctm-tabs");
     const lens = document.getElementById("ctm-tab-lens");
     if (!tabsEl || !lens) return;
     const activeBtn = tabsEl.querySelector(".ctm-tab.ctm-active");
     if (!activeBtn) return;
     lens.style.width = `${activeBtn.offsetWidth}px`;
-    lens.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+    lens.style.setProperty("--ctm-lens-x", `${activeBtn.offsetLeft}px`);
+    if (animatePop) {
+      lens.classList.add("ctm-lens-moving");
+      if (tabLensMoveTimer) clearTimeout(tabLensMoveTimer);
+      tabLensMoveTimer = setTimeout(() => {
+        lens.classList.remove("ctm-lens-moving");
+      }, 280);
+    }
   }
 
   function hasNativeNotificationPermission() {
@@ -900,6 +913,7 @@
     }
     const res = await fetch(path, {
       credentials: "same-origin",
+      cache: "no-store",
       headers: { Accept: "application/json" },
     });
     if (!res.ok) {
@@ -1149,19 +1163,36 @@
     return tasks;
   }
 
+  function detectDomLoggedInUserId() {
+    try {
+      if (window.portal && window.portal.user && window.portal.user.id) {
+        return String(window.portal.user.id).trim();
+      }
+      // ログアウトボタン・ユーザーメニュー・講義サイトリンクが存在すればログイン済みと判定
+      if (
+        document.querySelector('#loginLink1[href*="logout"], a[href*="/portal/logout"], .Mrphs-userNav__submenuitem--logout') ||
+        document.querySelector('a[href*="/portal/site/"]')
+      ) {
+        return "dom_authenticated";
+      }
+    } catch (_) {
+    }
+    return null;
+  }
+
   async function fetchCurrentUserId() {
     if (typeof window.__CTM_MOCK_FETCH__ === "function") {
       return "mock_user";
     }
     try {
-      const session = await fetchJson("/direct/session/current.json");
+      // キャッシュされた未ログイン応答を返されないよう毎回タイムスタンプ付き＆no-store で問い合わせ
+      const session = await fetchJson(`/direct/session/current.json?_=${Date.now()}`);
       if (session && typeof session.userId === "string" && session.userId.trim().length > 0) {
         return session.userId.trim();
       }
-      return null;
     } catch (_) {
-      return null;
     }
+    return detectDomLoggedInUserId();
   }
 
   function isConstrainedNetwork() {
@@ -1199,10 +1230,17 @@
     if (state.isLoading) return;
     const now = Date.now();
     const ttl = getEffectiveCacheTtl();
+    const refreshBtn = document.getElementById("ctm-refresh-btn");
+
+    if (forceRefresh) {
+      setStatusMessage("TACT から最新データを取得しています...");
+      if (refreshBtn) refreshBtn.classList.add("ctm-spinning");
+    }
 
     // まずログイン状態を確認（未ログイン画面では取得もキャッシュ保存もしない）
     const userId = await fetchCurrentUserId();
     if (!userId) {
+      if (refreshBtn) refreshBtn.classList.remove("ctm-spinning");
       state.tasks = mergeAndSortTasks([], []);
       setStatusMessage("TACT にログインすると課題・小テストが自動で読み込まれます。");
       applyAllUI();
@@ -1279,6 +1317,7 @@
       setStatusMessage("データ取得に失敗しました。右上の「更新」を押してください。");
     } finally {
       state.isLoading = false;
+      if (refreshBtn) refreshBtn.classList.remove("ctm-spinning");
       applyAllUI();
     }
   }
@@ -1501,7 +1540,7 @@
       targetBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     } catch (_) {
     }
-    updateTabLens();
+    updateTabLens(true);
     renderTaskList();
 
     const listEl = document.getElementById("ctm-list");
