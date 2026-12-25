@@ -1112,52 +1112,86 @@
   border-color: rgba(254, 215, 170, 0.45);
 }
 
-/* ボトムシート本体 (iOS 26 風 Liquid Glass：高透明・強ぼかし・液体スペキュラーハイライト) */
+/* ボトムシート本体 (本家 iOS 26 Liquid Glass 準拠：影＋強い鏡面光沢＋軽量60fps) */
 #ctm-backdrop.ctm-glass-backdrop {
-  background: rgba(15, 23, 42, 0.20);
+  background: rgba(15, 23, 42, 0.22);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
 #ctm-sheet.ctm-glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(235, 245, 255, 0.36));
-  -webkit-backdrop-filter: blur(34px) saturate(225%) brightness(1.06);
-  backdrop-filter: blur(34px) saturate(225%) brightness(1.06);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(244, 248, 255, 0.42) 45%,
+    rgba(235, 243, 255, 0.46) 100%
+  );
+  -webkit-backdrop-filter: blur(32px) saturate(215%) brightness(1.05);
+  backdrop-filter: blur(32px) saturate(215%) brightness(1.05);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.96);
   box-shadow:
-    0 -16px 48px rgba(15, 23, 42, 0.18),
-    inset 0 2px 1.5px rgba(255, 255, 255, 0.96),
-    inset 0 -1px 2px rgba(255, 255, 255, 0.35);
-  border-radius: 28px 28px 0 0;
+    0 -18px 50px rgba(15, 23, 42, 0.22),
+    0 -4px 14px rgba(15, 23, 42, 0.10),
+    inset 0 2px 1px rgba(255, 255, 255, 0.98),
+    inset 0 8px 18px rgba(255, 255, 255, 0.28);
+  border-radius: 30px 30px 0 0;
   transition: transform 0.38s cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 
 #ctm-sheet.ctm-glass.ctm-dark {
-  background: linear-gradient(180deg, rgba(17, 24, 39, 0.50), rgba(10, 16, 30, 0.58));
-  -webkit-backdrop-filter: blur(34px) saturate(210%) brightness(1.04);
-  backdrop-filter: blur(34px) saturate(210%) brightness(1.04);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(
+    180deg,
+    rgba(24, 32, 48, 0.56) 0%,
+    rgba(15, 23, 42, 0.52) 50%,
+    rgba(10, 15, 28, 0.62) 100%
+  );
+  -webkit-backdrop-filter: blur(32px) saturate(205%) brightness(1.05);
+  backdrop-filter: blur(32px) saturate(205%) brightness(1.05);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.36);
   box-shadow:
-    0 -18px 50px rgba(0, 0, 0, 0.52),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.30),
-    inset 0 -1px 2px rgba(255, 255, 255, 0.08);
+    0 -20px 56px rgba(0, 0, 0, 0.62),
+    0 -4px 16px rgba(0, 0, 0, 0.36),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset 0 8px 18px rgba(255, 255, 255, 0.08);
 }
 
-#ctm-sheet.ctm-glass .ctm-sheet-header,
-#ctm-sheet.ctm-glass .ctm-tabs {
+#ctm-sheet.ctm-glass .ctm-sheet-header {
   border-bottom-color: rgba(255, 255, 255, 0.36);
 }
 
-#ctm-sheet.ctm-glass.ctm-dark .ctm-sheet-header,
-#ctm-sheet.ctm-glass.ctm-dark .ctm-tabs {
+#ctm-sheet.ctm-glass.ctm-dark .ctm-sheet-header {
   border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+/* 本家風の浮遊ガラスカプセル型タブバー */
+#ctm-sheet.ctm-glass .ctm-tabs {
+  margin: 8px 12px 6px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.90) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(241, 245, 249, 0.34));
+  box-shadow:
+    0 8px 24px rgba(15, 23, 42, 0.12),
+    0 2px 6px rgba(15, 23, 42, 0.07),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 2px rgba(15, 23, 42, 0.06);
+}
+
+#ctm-sheet.ctm-glass.ctm-dark .ctm-tabs {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.56), rgba(15, 23, 42, 0.42));
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.26),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35);
 }
 
 #ctm-sheet.ctm-glass .ctm-list {
   background: transparent;
 }
 
-/* スライド移動する液体ガラスのタブレンズ（移動中にぷるっと拡大＆高透明化） */
+/* スライド移動する液体ガラスのタブレンズ（移動中にクリア化＋強い白リム＋深い浮遊影＋拡大） */
 .ctm-tabs {
   position: relative;
 }
@@ -1166,57 +1200,63 @@
   display: none;
   position: absolute;
   left: 0;
-  top: 9px;
-  height: calc(100% - 18px);
+  top: 4px;
+  height: calc(100% - 8px);
   border-radius: 999px;
   pointer-events: none;
   z-index: 0;
   transform: translateX(var(--ctm-lens-x, 0px)) scale(1, 1);
   transform-origin: center center;
+  will-change: transform, width;
   transition:
     transform 0.42s cubic-bezier(0.34, 1.48, 0.64, 1),
     width 0.38s cubic-bezier(0.34, 1.48, 0.64, 1),
-    background 0.22s ease,
-    box-shadow 0.22s ease;
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
 }
 
 #ctm-sheet.ctm-glass .ctm-tab-lens {
   display: block;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(219, 234, 254, 0.30));
-  -webkit-backdrop-filter: blur(14px) saturate(210%);
-  backdrop-filter: blur(14px) saturate(210%);
-  border: 1.2px solid rgba(255, 255, 255, 0.94);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(226, 232, 240, 0.48));
+  border: 1px solid rgba(255, 255, 255, 0.96);
   box-shadow:
-    0 6px 18px rgba(0, 44, 118, 0.12),
-    inset 0 2px 1.5px rgba(255, 255, 255, 0.98),
-    inset 0 -1.5px 2px rgba(147, 197, 253, 0.35);
+    0 4px 12px rgba(15, 23, 42, 0.12),
+    0 1px 3px rgba(15, 23, 42, 0.08),
+    inset 0 2px 1px rgba(255, 255, 255, 1),
+    inset 0 -1.5px 2px rgba(15, 23, 42, 0.08);
 }
 
 #ctm-sheet.ctm-glass .ctm-tab-lens.ctm-lens-moving {
-  transform: translateX(var(--ctm-lens-x, 0px)) scale(1.09, 1.20);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), rgba(219, 234, 254, 0.16));
+  transform: translateX(var(--ctm-lens-x, 0px)) scale(1.10, 1.24);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.44), rgba(255, 255, 255, 0.12) 55%, rgba(255, 255, 255, 0.32));
+  border: 1.5px solid rgba(255, 255, 255, 1);
   box-shadow:
-    0 10px 26px rgba(0, 44, 118, 0.18),
+    0 12px 28px rgba(15, 23, 42, 0.24),
+    0 3px 8px rgba(15, 23, 42, 0.14),
     inset 0 2.5px 2px rgba(255, 255, 255, 1),
-    inset 0 -2px 3px rgba(147, 197, 253, 0.48);
+    inset 0 -2px 3px rgba(15, 23, 42, 0.14);
 }
 
 #ctm-sheet.ctm-glass.ctm-dark .ctm-tab-lens {
-  background: linear-gradient(135deg, rgba(147, 197, 253, 0.26), rgba(59, 130, 246, 0.12));
-  border: 1.2px solid rgba(255, 255, 255, 0.34);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(148, 163, 184, 0.10));
+  border: 1px solid rgba(255, 255, 255, 0.38);
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.32),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.40),
-    inset 0 -1px 2px rgba(96, 165, 250, 0.22);
+    0 5px 14px rgba(0, 0, 0, 0.40),
+    0 1px 3px rgba(0, 0, 0, 0.28),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.50),
+    inset 0 -1.5px 2px rgba(0, 0, 0, 0.32);
 }
 
 #ctm-sheet.ctm-glass.ctm-dark .ctm-tab-lens.ctm-lens-moving {
-  transform: translateX(var(--ctm-lens-x, 0px)) scale(1.09, 1.20);
-  background: linear-gradient(135deg, rgba(147, 197, 253, 0.18), rgba(59, 130, 246, 0.08));
-  border-color: rgba(255, 255, 255, 0.48);
+  transform: translateX(var(--ctm-lens-x, 0px)) scale(1.10, 1.24);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.16));
+  border: 1.5px solid rgba(255, 255, 255, 0.68);
   box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.45),
-    inset 0 2px 2px rgba(255, 255, 255, 0.55);
+    0 12px 30px rgba(0, 0, 0, 0.58),
+    0 3px 10px rgba(0, 0, 0, 0.38),
+    inset 0 2.5px 2px rgba(255, 255, 255, 0.72),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.35);
 }
 
 #ctm-sheet.ctm-glass .ctm-tab {
@@ -1251,19 +1291,23 @@
   color: #ffffff;
 }
 
-/* ガラスカード・ボタン (iOS Liquid Glass 調：高透明＋光沢リム＋弾性フィードバック) */
+/* ガラスカード・ボタン（大量要素は blur なしで超軽量 60fps＋強い鏡面光沢＆2層ドロップシャドウ） */
 #ctm-sheet.ctm-glass .ctm-card,
 #ctm-sheet.ctm-glass .ctm-settings-card,
 #ctm-sheet.ctm-glass .ctm-bulk-bar {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.22));
-  -webkit-backdrop-filter: blur(18px) saturate(195%);
-  backdrop-filter: blur(18px) saturate(195%);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.64) 0%,
+    rgba(255, 255, 255, 0.30) 52%,
+    rgba(241, 245, 249, 0.42) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.92);
   border-radius: 18px;
   box-shadow:
-    0 8px 24px rgba(15, 23, 42, 0.08),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -1px 1.5px rgba(255, 255, 255, 0.28);
+    0 8px 22px rgba(15, 23, 42, 0.11),
+    0 2px 5px rgba(15, 23, 42, 0.06),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1.5px 2px rgba(15, 23, 42, 0.06);
 }
 
 #ctm-sheet.ctm-glass .ctm-card {
@@ -1273,33 +1317,41 @@
 #ctm-sheet.ctm-glass.ctm-dark .ctm-card,
 #ctm-sheet.ctm-glass.ctm-dark .ctm-settings-card,
 #ctm-sheet.ctm-glass.ctm-dark .ctm-bulk-bar {
-  background: linear-gradient(145deg, rgba(30, 41, 59, 0.44), rgba(15, 23, 42, 0.24));
-  border-color: rgba(255, 255, 255, 0.20);
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(30, 41, 59, 0.36) 52%,
+    rgba(15, 23, 42, 0.48) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.24);
   box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.28),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.24),
-    inset 0 -1px 1.5px rgba(255, 255, 255, 0.06);
+    0 10px 26px rgba(0, 0, 0, 0.38),
+    0 2px 6px rgba(0, 0, 0, 0.24),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.30),
+    inset 0 -1.5px 2px rgba(0, 0, 0, 0.28);
 }
 
 #ctm-sheet.ctm-glass .ctm-icon-btn,
 #ctm-sheet.ctm-glass .ctm-chip {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.50), rgba(255, 255, 255, 0.24));
-  -webkit-backdrop-filter: blur(14px) saturate(190%);
-  backdrop-filter: blur(14px) saturate(190%);
-  border-color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.72), rgba(241, 245, 249, 0.34));
+  border-color: rgba(255, 255, 255, 0.94);
   box-shadow:
-    0 3px 10px rgba(15, 23, 42, 0.07),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.94);
-  transition: transform 0.30s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+    0 4px 12px rgba(15, 23, 42, 0.11),
+    0 1px 3px rgba(15, 23, 42, 0.07),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1.5px rgba(15, 23, 42, 0.06);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 #ctm-sheet.ctm-glass.ctm-dark .ctm-icon-btn,
 #ctm-sheet.ctm-glass.ctm-dark .ctm-chip {
-  background: linear-gradient(145deg, rgba(55, 65, 81, 0.44), rgba(30, 41, 59, 0.24));
-  border-color: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.18), rgba(30, 41, 59, 0.36));
+  border-color: rgba(255, 255, 255, 0.28);
   box-shadow:
-    0 3px 12px rgba(0, 0, 0, 0.25),
-    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+    0 5px 14px rgba(0, 0, 0, 0.36),
+    0 1px 3px rgba(0, 0, 0, 0.24),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 1.5px rgba(0, 0, 0, 0.28);
 }
 
 #ctm-sheet.ctm-glass .ctm-icon-btn:active,
@@ -1416,12 +1468,13 @@
 .ctm-icon-slider-thumb.ctm-thumb-sliding,
 .ctm-glass-toggle-thumb.ctm-thumb-sliding,
 .ctm-theme-slider-thumb.ctm-thumb-sliding {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), rgba(219, 234, 254, 0.16)) !important;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.44), rgba(255, 255, 255, 0.10) 55%, rgba(255, 255, 255, 0.30)) !important;
   border-color: rgba(255, 255, 255, 1) !important;
   box-shadow:
-    0 10px 26px rgba(0, 44, 118, 0.24),
+    0 12px 28px rgba(15, 23, 42, 0.26),
+    0 3px 8px rgba(15, 23, 42, 0.14),
     inset 0 2.5px 2px rgba(255, 255, 255, 1),
-    inset 0 -2px 3px rgba(147, 197, 253, 0.55) !important;
+    inset 0 -2px 3px rgba(15, 23, 42, 0.16) !important;
 }
 
 #ctm-sheet.ctm-dark .ctm-icon-slider-thumb {
