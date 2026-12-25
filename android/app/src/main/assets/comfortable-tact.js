@@ -34,6 +34,7 @@
   const REMOTE_NOTICE_URL =
     "https://raw.githubusercontent.com/tadanokitsune/comfortable-tact-mobile/main/docs/remote-notice.json";
   const CAMPUSMATE_URL = "https://app4.srv.nagoya-u.ac.jp/eduapi/gknsso/campusmate";
+  const GIFU_PORTAL_URL = "https://alss-portal.gifu-u.ac.jp/";
   const AE3_URL = "https://ae3.nagoya/student/main/login/nagoya";
   const IOS_USERSCRIPT_DOWNLOAD_URL =
     "https://github.com/tadanokitsune/comfortable-tact-mobile/releases/latest/download/comfortable-tact.user.js";
@@ -206,6 +207,8 @@
     syncIntervalHours: 6, // デフォルト: 6時間おき
     themeMode: "auto",    // auto | light | dark
     liquidGlassEnabled: true, // Liquid Glass UI の ON / OFF（テーマとは独立）
+    portalTarget: "nagoya", // nagoya | gifu（ヘッダー学士帽アイコンのリンク先）
+    showAe3Button: true, // ヘッダー鉛筆アイコン（AE3）の表示/非表示
     offsetsMinutes: [1440, 180, 60], // デフォルト: 24時間前 / 3時間前 / 1時間前
   };
 
@@ -270,6 +273,8 @@
         liquidGlassEnabled: DEFAULT_NOTIFY_SETTINGS.liquidGlassEnabled,
         tactPdfInSheet: false,
         sheetMaxHeightPct: 0,
+        portalTarget: DEFAULT_NOTIFY_SETTINGS.portalTarget,
+        showAe3Button: DEFAULT_NOTIFY_SETTINGS.showAe3Button,
         offsetsMinutes: [...DEFAULT_NOTIFY_SETTINGS.offsetsMinutes],
       };
     }
@@ -280,6 +285,8 @@
     const sheetMaxHeightPct =
       Number.isFinite(rawSheetMax) && rawSheetMax >= 80 && rawSheetMax <= 99 ? rawSheetMax : 0;
     const tactPdfInSheet = Boolean(saved.tactPdfInSheet);
+    const portalTarget = saved.portalTarget === "gifu" ? "gifu" : "nagoya";
+    const showAe3Button = saved.showAe3Button !== false;
     // 旧実験設定 (glass-auto / glass-light / glass-dark) からの自動移行もサポート
     let rawTheme = String(saved.themeMode || "auto");
     let migratedGlass =
@@ -299,6 +306,8 @@
       liquidGlassEnabled: migratedGlass,
       tactPdfInSheet,
       sheetMaxHeightPct,
+      portalTarget,
+      showAe3Button,
       offsetsMinutes: saved.offsetsMinutes
         .map((n) => Number(n))
         .filter((n) => Number.isFinite(n) && n > 0),
@@ -3623,6 +3632,102 @@
       });
     }
 
+    // 0.9. ヘッダーショートカット設定（学士帽リンク先：名大/岐大、鉛筆アイコン表示/非表示）
+    {
+      const currentPortal = state.notifySettings.portalTarget === "gifu" ? "gifu" : "nagoya";
+      const portalCard = document.createElement("div");
+      portalCard.className = "ctm-settings-card";
+      if (isGlassMode) {
+        portalCard.innerHTML = `
+          <p class="ctm-settings-title">🎓 学士帽アイコンのリンク先</p>
+          <p class="ctm-settings-desc">ヘッダーの学士帽アイコンをタップしたときの遷移先を選べます。</p>
+          <div class="ctm-icon-slider ${currentPortal === "gifu" ? "ctm-slider-dark" : ""}" id="ctm-portal-slider">
+            <div class="ctm-icon-slider-thumb"></div>
+            <button type="button" class="ctm-icon-slider-btn ${currentPortal === "nagoya" ? "ctm-selected" : ""}" data-portal="nagoya">名大（履修・成績）</button>
+            <button type="button" class="ctm-icon-slider-btn ${currentPortal === "gifu" ? "ctm-selected" : ""}" data-portal="gifu">岐大（ALSS）</button>
+          </div>
+        `;
+        container.appendChild(portalCard);
+        const pSlider = portalCard.querySelector("#ctm-portal-slider");
+        const pThumb = pSlider.querySelector(".ctm-icon-slider-thumb");
+        let activePortal = currentPortal;
+
+        const applyPortalVisual = (target) => {
+          pSlider.classList.toggle("ctm-slider-dark", target === "gifu");
+          portalCard.querySelectorAll(".ctm-icon-slider-btn").forEach((b) => {
+            b.classList.toggle("ctm-selected", b.getAttribute("data-portal") === target);
+          });
+        };
+
+        const commitPortal = (target) => {
+          activePortal = target;
+          applyPortalVisual(target);
+          state.notifySettings.portalTarget = target;
+          saveNotifySettings();
+          injectCampusmateHeaderButton();
+        };
+
+        attachGlassSliderGesture(
+          pSlider,
+          pThumb,
+          () => (activePortal === "gifu" ? 1 : 0),
+          (idx) => applyPortalVisual(idx === 1 ? "gifu" : "nagoya"),
+          (idx) => {
+            const nextTarget = idx === 1 ? "gifu" : "nagoya";
+            if (nextTarget !== activePortal) commitPortal(nextTarget);
+            else applyPortalVisual(activePortal);
+          }
+        );
+
+        portalCard.querySelectorAll(".ctm-icon-slider-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (pSlider.getAttribute("data-ctm-just-slid") === "1") return;
+            commitPortal(btn.getAttribute("data-portal"));
+          });
+        });
+      } else {
+        portalCard.innerHTML = `
+          <p class="ctm-settings-title">🎓 学士帽アイコンのリンク先</p>
+          <p class="ctm-settings-desc">ヘッダーの学士帽アイコンをタップしたときの遷移先を選べます。</p>
+          <div class="ctm-icon-option-row">
+            <button type="button" class="ctm-icon-option ${currentPortal === "nagoya" ? "ctm-selected" : ""}" data-portal="nagoya">名大（履修・成績）</button>
+            <button type="button" class="ctm-icon-option ${currentPortal === "gifu" ? "ctm-selected" : ""}" data-portal="gifu">岐大（ALSS）</button>
+          </div>
+        `;
+        container.appendChild(portalCard);
+        portalCard.querySelectorAll(".ctm-icon-option").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const nextTarget = btn.getAttribute("data-portal") === "gifu" ? "gifu" : "nagoya";
+            state.notifySettings.portalTarget = nextTarget;
+            saveNotifySettings();
+            injectCampusmateHeaderButton();
+            portalCard.querySelectorAll(".ctm-icon-option").forEach((b) => {
+              b.classList.toggle("ctm-selected", b.getAttribute("data-portal") === nextTarget);
+            });
+          });
+        });
+      }
+
+      const showAe3 = state.notifySettings.showAe3Button !== false;
+      const ae3Card = document.createElement("div");
+      ae3Card.className = "ctm-settings-card";
+      ae3Card.innerHTML = `
+        <div class="ctm-settings-row">
+          <div>
+            <p class="ctm-settings-title">✏️ 鉛筆アイコン（AE3）を表示</p>
+            <p class="ctm-settings-desc">TACT 上部ヘッダーに Academic Express 3 へのショートカットアイコンを表示します。</p>
+          </div>
+          <input type="checkbox" class="ctm-check" id="ctm-show-ae3-toggle" ${showAe3 ? "checked" : ""} />
+        </div>
+      `;
+      container.appendChild(ae3Card);
+      ae3Card.querySelector("#ctm-show-ae3-toggle").addEventListener("change", (e) => {
+        state.notifySettings.showAe3Button = Boolean(e.target.checked);
+        saveNotifySettings();
+        injectCampusmateHeaderButton();
+      });
+    }
+
     // Android アプリ以外の環境（iOS / Userscript 版）では通知設定は省略し、iOS 用アップデート案内を表示
     if (!window.AndroidTactBridge) {
       const hasNew = Boolean(state.updateInfo && state.updateInfo.hasUpdate);
@@ -4077,6 +4182,21 @@
   // =========================================================
   // TACT ヘッダーのベルマーク左隣に学士帽（履修・成績確認）＆斜め鉛筆（AE3）アイコンを配置
   // =========================================================
+  function getPortalShortcutConfig() {
+    if (state.notifySettings && state.notifySettings.portalTarget === "gifu") {
+      return {
+        url: GIFU_PORTAL_URL,
+        title: "岐阜大学ポータル（ALSS）",
+        ariaLabel: "岐阜大学ポータル（ALSS）を開く",
+      };
+    }
+    return {
+      url: CAMPUSMATE_URL,
+      title: "履修・成績確認（Campusmate）",
+      ariaLabel: "履修・成績確認（Campusmate）を開く",
+    };
+  }
+
   function injectCampusmateHeaderButton() {
     const headerRoot = document.querySelector(".Mrphs-topHeader, #headerMax, #mastLogin");
     if (!headerRoot) return;
@@ -4091,20 +4211,19 @@
     const parent = bellTarget.parentElement;
     if (!parent) return;
 
-    // 1. 学士帽アイコン（Campusmate）
-    if (!document.getElementById("ctm-campusmate-btn")) {
-      const link = document.createElement("a");
-      link.id = "ctm-campusmate-btn";
-      link.className = "ctm-campusmate-btn";
-      link.href = CAMPUSMATE_URL;
+    // 1. 学士帽アイコン（名大 Campusmate / 岐大 ALSS を設定に応じて切替）
+    const portalCfg = getPortalShortcutConfig();
+    let campusBtn = document.getElementById("ctm-campusmate-btn");
+    if (!campusBtn) {
+      campusBtn = document.createElement("a");
+      campusBtn.id = "ctm-campusmate-btn";
+      campusBtn.className = "ctm-campusmate-btn";
       if (!window.AndroidTactBridge) {
         // iOS Safari 等では新しいタブで開き、元の TACT タブにすぐ戻れるようにする
-        link.target = "_blank";
-        link.rel = "noopener";
+        campusBtn.target = "_blank";
+        campusBtn.rel = "noopener";
       }
-      link.title = "履修・成績確認（Campusmate）";
-      link.setAttribute("aria-label", "履修・成績確認（Campusmate）を開く");
-      link.innerHTML =
+      campusBtn.innerHTML =
         '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">' +
         '<path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm-7 9.18V16c0 1.66 3.13 3 7 3s7-1.34 7-3v-3.82L12 16l-7-3.82z"/>' +
         "</svg>";
@@ -4112,15 +4231,26 @@
       if (parent.tagName === "LI" && parent.parentElement) {
         const li = document.createElement("li");
         li.className = "ctm-campusmate-li";
-        li.appendChild(link);
+        li.appendChild(campusBtn);
         parent.parentElement.insertBefore(li, parent);
       } else {
-        parent.insertBefore(link, bellTarget);
+        parent.insertBefore(campusBtn, bellTarget);
       }
     }
+    campusBtn.href = portalCfg.url;
+    campusBtn.title = portalCfg.title;
+    campusBtn.setAttribute("aria-label", portalCfg.ariaLabel);
 
-    // 2. 斜め鉛筆アイコン（AE3 英語学習サイト）を学士帽アイコンの左隣へ配置
-    if (!document.getElementById("ctm-ae3-btn")) {
+    // 2. 斜め鉛筆アイコン（AE3 英語学習サイト）：設定で表示/非表示を切替可能
+    const showAe3 = !state.notifySettings || state.notifySettings.showAe3Button !== false;
+    const existingAe3 = document.getElementById("ctm-ae3-btn");
+    if (!showAe3) {
+      if (existingAe3) {
+        const ae3Li = existingAe3.closest("li.ctm-ae3-li");
+        if (ae3Li) ae3Li.remove();
+        else existingAe3.remove();
+      }
+    } else if (!existingAe3) {
       const ae3Link = document.createElement("a");
       ae3Link.id = "ctm-ae3-btn";
       ae3Link.className = "ctm-ae3-btn";
@@ -4132,7 +4262,6 @@
         '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>' +
         "</svg>";
 
-      const campusBtn = document.getElementById("ctm-campusmate-btn");
       if (parent.tagName === "LI" && parent.parentElement) {
         const li = document.createElement("li");
         li.className = "ctm-ae3-li";
