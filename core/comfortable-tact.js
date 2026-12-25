@@ -4082,9 +4082,6 @@
     if (!bellRaw) return;
 
     const bellTarget = bellRaw.closest("a, button, .Mrphs-bullhorn, [id*='bullhorn'], [class*='bullhorn']") || bellRaw;
-    if (bellTarget && bellTarget.classList) {
-      bellTarget.classList.add("ctm-bell-btn");
-    }
     const parent = bellTarget.parentElement;
     if (!parent) return;
 
