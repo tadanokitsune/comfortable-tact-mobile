@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Comfortable TACT Mobile
 // @namespace    https://tact.ac.thers.ac.jp/
-// @version      1.4.1
+// @version      1.4.2
 // @description  東海国立大学機構 TACT のモバイル表示向けに、科目一覧の締切色付けと課題・小テスト一覧を追加します。
 // @match        https://tact.ac.thers.ac.jp/*
 // @match        https://ae3.nagoya/*
@@ -42,7 +42,7 @@
   // =========================================================
   // 定数・設定
   // =========================================================
-  const SCRIPT_VERSION = "1.4.1";
+  const SCRIPT_VERSION = "1.4.2";
   const GITHUB_LATEST_RELEASE_API =
     "https://api.github.com/repos/tadanokitsune/comfortable-tact-mobile/releases/latest";
   const REMOTE_NOTICE_URL =
@@ -72,6 +72,18 @@
 
   // お知らせ一覧（新しい順・最大10件表示）
   const RELEASE_ANNOUNCEMENTS = [
+    {
+      version: "1.4.2",
+      date: "2026/12/25",
+      title: "Liquid Glass UI の大幅刷新＆軽量化・岐阜大学 ALSS 対応を行いました",
+      items: [
+        "Liquid Glass UI の質感・光沢・ドロップシャドウを刷新し、タブバー上のガラスレンズを直接指でスライド（端まで行くと裏のタブバーを自動スクロール）して切り替えられるようになりました。",
+        "メニュー内の横スワイプを指の動きに合わせてリアルタイム追従させ、タブバーのガラスレンズも連動して拡大・移動するようにしました。",
+        "設定タブに「🎓 学士帽アイコンのリンク先（名大 履修・成績 / 岐大 ALSS）」と「✏️ 鉛筆アイコン（AE3）の表示／非表示」を追加しました（Android / iOS 両対応）。",
+        "メニュー上部のボタン（AI・お知らせ・更新・閉じる）をコンパクトなアイコンボタンに整理し、ログイン後に課題が読み込まれない・更新ボタンが反応しない不具合を修正しました。",
+        "シート上下ドラッグ・横スワイプの GPU 専用化、2 重ブラーの削減、ダークモード走査のキャッシュ化などアプリ全体の動作を大幅に軽量化しました。",
+      ],
+    },
     {
       version: "1.4.1",
       date: "2026/12/23",
