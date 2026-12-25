@@ -321,6 +321,7 @@
     let startX = 0;
     let startIdx = 0;
     let currentPos = 0;
+    let segWidth = 60;
     const maxIdx = Math.max(1, count - 1);
 
     sliderEl.addEventListener("touchstart", (e) => {
@@ -330,9 +331,10 @@
       startX = e.touches[0].clientX;
       startIdx = Math.max(0, Math.min(maxIdx, getIndex()));
       currentPos = startIdx;
+      segWidth = Math.max(32, (sliderEl.clientWidth - 8) / count);
       thumbEl.classList.add("ctm-thumb-sliding");
       thumbEl.style.transition = "transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background 0.16s ease";
-      thumbEl.style.transform = `translateX(${currentPos * 100}%) scale(1.07, 1.18)`;
+      thumbEl.style.transform = `translate3d(${currentPos * 100}%, 0, 0) scale(1.07, 1.18)`;
     }, { passive: true });
 
     sliderEl.addEventListener("touchmove", (e) => {
@@ -344,9 +346,8 @@
       }
       if (!moved) return;
       thumbEl.style.transition = "box-shadow 0.16s ease, background 0.16s ease";
-      const segWidth = Math.max(32, (sliderEl.clientWidth - 8) / count);
       currentPos = Math.max(0, Math.min(maxIdx, startIdx + dx / segWidth));
-      thumbEl.style.transform = `translateX(${currentPos * 100}%) scale(1.09, 1.22)`;
+      thumbEl.style.transform = `translate3d(${currentPos * 100}%, 0, 0) scale(1.09, 1.22)`;
       if (typeof onPreviewIndex === "function") {
         onPreviewIndex(Math.round(currentPos));
       }
@@ -383,8 +384,11 @@
     return r >= 210 && g >= 210 && b >= 210;
   }
 
+  let autoDarkCheckedEls = new WeakSet();
+
   function syncAutoDarkWhiteElements(isDark) {
     if (!isDark) {
+      autoDarkCheckedEls = new WeakSet();
       document.querySelectorAll('[data-ctm-auto-dark="1"]').forEach((el) => {
         el.removeAttribute("data-ctm-auto-dark");
       });
@@ -394,16 +398,20 @@
       "header, nav, section, article, aside, main, div, ul, ol, li, dl, dt, dd, p, h1, h2, h3, h4, h5, h6, a, button, span, label, form, table, caption, thead, tbody, tr, td, th, fieldset, legend"
     );
     candidates.forEach((el) => {
+      if (autoDarkCheckedEls.has(el)) return;
+      autoDarkCheckedEls.add(el);
       if (
         el.id === "ctm-fab" ||
         el.id === "ctm-backdrop" ||
         el.id === "ctm-sheet" ||
+        el.id === "ctm-inline-pdf-sheet" ||
         el.id === "ctm-news-backdrop" ||
         el.id === "ctm-glass-backdrop" ||
         el.id === "ctm-ios-update-backdrop" ||
         el.id === "ctm-manual-task-backdrop" ||
         el.id === "ctm-local-pdf-backdrop" ||
-        el.closest("#ctm-fab, #ctm-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop") ||
+        el.id === "ctm-note-backdrop" ||
+        el.closest("#ctm-fab, #ctm-sheet, #ctm-inline-pdf-sheet, #ctm-news-backdrop, #ctm-glass-backdrop, #ctm-ios-update-backdrop, #ctm-manual-task-backdrop, #ctm-local-pdf-backdrop, #ctm-note-backdrop") ||
         el.classList.contains("ctm-course-highlighted") ||
         el.classList.contains("ctm-course-badge") ||
         el.classList.contains("ctm-star-btn") ||
@@ -1645,6 +1653,10 @@
       startY = e.touches[0].clientY;
       lastClientX = startX;
       barRect = tabsEl.getBoundingClientRect();
+      if (!barRect || barRect.width <= 0) {
+        tracking = false;
+        return;
+      }
       tabMetrics = btns.map((el) => ({
         el,
         name: el.getAttribute("data-tab"),
@@ -4517,13 +4529,13 @@
       );
     };
     const observer = new MutationObserver((mutations) => {
-      // ボトムシート・モーダル内部の操作や自前バッジ追加だけの変化は無視して負荷を防ぐ
+      // ボトムシート・モーダル内部の操作や自前バッジ追加・削除だけの変化は無視して負荷を防ぐ
       const hasExternalChange = mutations.some((m) => {
         if (isInternalCtmNode(m.target)) return false;
-        if (m.addedNodes && m.addedNodes.length > 0) {
-          return Array.from(m.addedNodes).some((n) => !isInternalCtmNode(n));
-        }
-        return true;
+        const added = m.addedNodes ? Array.from(m.addedNodes) : [];
+        const removed = m.removedNodes ? Array.from(m.removedNodes) : [];
+        if (added.length === 0 && removed.length === 0) return false;
+        return added.some((n) => !isInternalCtmNode(n)) || removed.some((n) => !isInternalCtmNode(n));
       });
       if (!hasExternalChange) return;
 
@@ -4538,7 +4550,7 @@
         const isDarkNow = mode === "dark" || (mode === "auto" && prefersDark);
         syncIframeDarkTheme(isDarkNow);
         syncAutoDarkWhiteElements(isDarkNow);
-      }, 150);
+      }, 260);
     });
     observer.observe(document.body, {
       childList: true,

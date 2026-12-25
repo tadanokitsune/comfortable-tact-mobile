@@ -271,6 +271,7 @@
   background: var(--ctm-surface-sub);
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  contain: layout style;
 }
 
 @keyframes ctmSlideFromRight {
@@ -302,6 +303,7 @@
   border: 1px solid var(--ctm-border);
   border-left: 5px solid var(--ctm-normal);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  contain: layout style;
 }
 
 .ctm-card.ctm-level-danger { border-left-color: var(--ctm-danger); }
@@ -431,6 +433,7 @@
   border-radius: 12px;
   padding: 14px;
   margin-bottom: 12px;
+  contain: layout style;
 }
 
 .ctm-settings-row {
@@ -1130,8 +1133,8 @@
   contain: layout style;
   border-top: 1.5px solid rgba(255, 255, 255, 0.96);
   box-shadow:
-    0 -18px 50px rgba(15, 23, 42, 0.22),
-    0 -4px 14px rgba(15, 23, 42, 0.10),
+    0 -14px 32px rgba(15, 23, 42, 0.20),
+    0 -4px 12px rgba(15, 23, 42, 0.10),
     inset 0 2px 1px rgba(255, 255, 255, 0.98),
     inset 0 8px 18px rgba(255, 255, 255, 0.28);
   border-radius: 30px 30px 0 0;
@@ -1149,8 +1152,8 @@
   backdrop-filter: blur(16px) saturate(175%);
   border-top: 1.5px solid rgba(255, 255, 255, 0.36);
   box-shadow:
-    0 -20px 56px rgba(0, 0, 0, 0.62),
-    0 -4px 16px rgba(0, 0, 0, 0.36),
+    0 -14px 36px rgba(0, 0, 0, 0.56),
+    0 -4px 14px rgba(0, 0, 0, 0.34),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
     inset 0 8px 18px rgba(255, 255, 255, 0.08);
 }
