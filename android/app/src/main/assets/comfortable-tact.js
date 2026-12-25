@@ -3637,7 +3637,7 @@
       const currentPortal = state.notifySettings.portalTarget === "gifu" ? "gifu" : "nagoya";
       const portalCard = document.createElement("div");
       portalCard.className = "ctm-settings-card";
-      if (isGlassMode) {
+      if (isGlassThemeUI) {
         portalCard.innerHTML = `
           <p class="ctm-settings-title">🎓 学士帽アイコンのリンク先</p>
           <p class="ctm-settings-desc">ヘッダーの学士帽アイコンをタップしたときの遷移先を選べます。</p>
