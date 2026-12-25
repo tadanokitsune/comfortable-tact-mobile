@@ -1566,7 +1566,9 @@
     let lastX = 0;
     let startTime = 0;
     let swipeTabBtns = [];
+    let swipeTabMetrics = [];
     let swipeCurIdx = -1;
+    let swipeListWidth = 360;
 
     const resetVisualDrag = (animateBack) => {
       const lens = document.getElementById("ctm-tab-lens");
@@ -1577,15 +1579,17 @@
       }
       if (animateBack) {
         listEl.style.transition = "transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1)";
-        listEl.style.transform = "translateX(0px)";
+        listEl.style.transform = "translate3d(0px, 0, 0)";
         setTimeout(() => {
           listEl.style.transition = "";
           listEl.style.transform = "";
+          listEl.style.willChange = "";
         }, 290);
         updateTabLens(false);
       } else {
         listEl.style.transition = "";
         listEl.style.transform = "";
+        listEl.style.willChange = "";
       }
     };
 
@@ -1608,7 +1612,10 @@
       lastX = startX;
       startTime = Date.now();
       swipeTabBtns = Array.from(document.querySelectorAll("#ctm-tabs .ctm-tab"));
+      // touchmove 中のレイアウト再計算を防ぐため座標・幅を事前キャッシュ
+      swipeTabMetrics = swipeTabBtns.map((btn) => ({ left: btn.offsetLeft, width: btn.offsetWidth }));
       swipeCurIdx = swipeTabBtns.findIndex((el) => el.getAttribute("data-tab") === state.activeTab);
+      swipeListWidth = listEl.clientWidth || 360;
     }, { passive: true });
 
     listEl.addEventListener("touchmove", (e) => {
@@ -1635,6 +1642,7 @@
           lockedAxis = "x";
           lockOriginX = curX;
           listEl.style.transition = "none";
+          listEl.style.willChange = "transform";
           const lens = document.getElementById("ctm-tab-lens");
           if (lens) {
             lens.classList.add("ctm-lens-moving");
@@ -1650,27 +1658,27 @@
         const canGoPrev = effectiveDx > 0 && swipeCurIdx > 0;
         const hasTarget = canGoNext || canGoPrev;
 
-        // 指の動きに合わせて中身をリアルタイムにスライド（端は柔らかいゴム抵抗）
+        // 指の動きに合わせて中身を GPU コンポジットのみでリアルタイムスライド
         const visualShift = hasTarget ? effectiveDx * 0.82 : effectiveDx * 0.22;
-        listEl.style.transform = `translateX(${visualShift}px)`;
+        listEl.style.transform = `translate3d(${visualShift}px, 0, 0)`;
 
-        // タブバーのガラスレンズも指の動きにリアルタイム連動＆拡大
+        // タブバーのガラスレンズも width を書き換えず transform(translate3d + scale) のみで連動＆拡大
         const lens = document.getElementById("ctm-tab-lens");
-        if (lens && swipeCurIdx >= 0 && swipeTabBtns[swipeCurIdx]) {
-          const curBtn = swipeTabBtns[swipeCurIdx];
-          const curLeft = curBtn.offsetLeft;
-          const curWidth = curBtn.offsetWidth;
+        const curM = swipeCurIdx >= 0 ? swipeTabMetrics[swipeCurIdx] : null;
+        if (lens && curM && curM.width > 0) {
           if (hasTarget) {
-            const targetBtn = swipeTabBtns[canGoNext ? swipeCurIdx + 1 : swipeCurIdx - 1];
-            const denom = Math.max(110, (listEl.clientWidth || 360) * 0.46);
+            const targetM = swipeTabMetrics[canGoNext ? swipeCurIdx + 1 : swipeCurIdx - 1];
+            const denom = Math.max(110, swipeListWidth * 0.46);
             const progress = Math.min(1, Math.abs(effectiveDx) / denom);
-            const nextLeft = curLeft + (targetBtn.offsetLeft - curLeft) * progress;
-            const nextWidth = curWidth + (targetBtn.offsetWidth - curWidth) * progress;
-            lens.style.width = `${nextWidth}px`;
-            lens.style.transform = `translateX(${nextLeft}px) scale(1.09, 1.20)`;
+            const curCenter = curM.left + curM.width * 0.5;
+            const targetCenter = targetM.left + targetM.width * 0.5;
+            const interpCenter = curCenter + (targetCenter - curCenter) * progress;
+            const interpWidth = curM.width + (targetM.width - curM.width) * progress;
+            const tx = interpCenter - curM.width * 0.5;
+            const sx = (interpWidth / curM.width) * 1.09;
+            lens.style.transform = `translate3d(${tx}px, 0, 0) scale(${sx}, 1.20)`;
           } else {
-            lens.style.width = `${curWidth}px`;
-            lens.style.transform = `translateX(${curLeft + effectiveDx * 0.06}px) scale(1.04, 1.10)`;
+            lens.style.transform = `translate3d(${curM.left + effectiveDx * 0.06}px, 0, 0) scale(1.04, 1.10)`;
           }
         }
       }
@@ -1739,6 +1747,9 @@
     let dragging = false;
     let startY = 0;
     let startHeight = 0;
+    let dragMaxH = 0;
+    let dragBaseOffset = 0;
+    let currentOffset = 0;
     let lastY = 0;
     let lastTime = 0;
     let velocityY = 0;
@@ -1750,8 +1761,15 @@
       lastY = clientY;
       lastTime = Date.now();
       velocityY = 0;
-      startHeight = sheet.getBoundingClientRect().height;
+      const vh = window.innerHeight || 700;
+      dragMaxH = Math.round(vh * resolveSheetMaxHeightRatio());
+      startHeight = Math.min(dragMaxH, Math.round(sheet.getBoundingClientRect().height));
+      // ドラッグ中は height を最大値で固定し、GPU の translate3d のみで上下移動（Reflow & ブラー再確保をゼロ化）
+      dragBaseOffset = Math.max(0, dragMaxH - startHeight);
+      currentOffset = dragBaseOffset;
       sheet.classList.add("ctm-sheet-dragging");
+      sheet.style.height = `${dragMaxH}px`;
+      sheet.style.transform = `translate3d(0, ${dragBaseOffset}px, 0)`;
     }
 
     function onMove(clientY, e) {
@@ -1764,43 +1782,31 @@
       lastY = clientY;
       lastTime = now;
 
-      const vh = window.innerHeight || 700;
-      const maxH = Math.round(vh * resolveSheetMaxHeightRatio());
-      const minSnapH = Math.round(vh * 0.34);
       const deltaY = clientY - startY;
-      const desiredH = startHeight - deltaY;
-
-      if (desiredH >= minSnapH) {
-        // 通常の高さリサイズ（34vh 〜 92vh）
-        const clampedH = Math.min(maxH, desiredH);
-        sheet.style.height = `${clampedH}px`;
-        sheet.style.transform = "translateY(0px)";
-      } else {
-        // 最小高さを下回ったらそのまま画面下へスライドして閉じる準備
-        sheet.style.height = `${minSnapH}px`;
-        const pushDown = Math.max(0, minSnapH - desiredH);
-        sheet.style.transform = `translateY(${pushDown}px)`;
-      }
+      currentOffset = Math.max(0, dragBaseOffset + deltaY);
+      sheet.style.transform = `translate3d(0, ${currentOffset}px, 0)`;
     }
 
     function onEnd() {
       if (!dragging) return;
       dragging = false;
-      sheet.classList.remove("ctm-sheet-dragging");
 
       const vh = window.innerHeight || 700;
-      const rect = sheet.getBoundingClientRect();
-      const visibleHeight = vh - rect.top;
+      const visibleHeight = Math.max(0, dragMaxH - currentOffset);
 
       // 画面下側（28vh 未満）まで下げた、または下方向に勢いよくスワイプしたら閉じる
       if (visibleHeight < vh * 0.28 || (velocityY > 0.65 && lastY - startY > 60)) {
+        sheet.classList.remove("ctm-sheet-dragging");
         sheet.style.transform = "";
         toggleSheet(false);
       } else {
-        // 現在の高さでピタッと留める
-        const clampedH = Math.min(Math.round(vh * resolveSheetMaxHeightRatio()), Math.max(Math.round(vh * 0.38), Math.round(visibleHeight)));
+        // 現在の高さでピタッと留める（transition 無効のまま 1 回だけ height 確定→次フレームでクラス解除）
+        const clampedH = Math.min(dragMaxH, Math.max(Math.round(vh * 0.38), Math.round(visibleHeight)));
         sheet.style.height = `${clampedH}px`;
         sheet.style.transform = "";
+        requestAnimationFrame(() => {
+          sheet.classList.remove("ctm-sheet-dragging");
+        });
       }
     }
 

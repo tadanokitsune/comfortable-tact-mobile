@@ -157,6 +157,7 @@
 
 #ctm-sheet.ctm-sheet-dragging {
   transition: none !important;
+  will-change: transform;
 }
 
 .ctm-sheet-handle-area {
@@ -1114,20 +1115,19 @@
 
 /* ボトムシート本体 (本家 iOS 26 Liquid Glass 準拠：影＋強い鏡面光沢＋軽量60fps) */
 #ctm-backdrop.ctm-glass-backdrop {
-  background: rgba(15, 23, 42, 0.22);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.24);
 }
 
 #ctm-sheet.ctm-glass {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.56) 0%,
-    rgba(244, 248, 255, 0.42) 45%,
-    rgba(235, 243, 255, 0.46) 100%
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(244, 248, 255, 0.50) 45%,
+    rgba(235, 243, 255, 0.54) 100%
   );
-  -webkit-backdrop-filter: blur(32px) saturate(215%) brightness(1.05);
-  backdrop-filter: blur(32px) saturate(215%) brightness(1.05);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  contain: layout style;
   border-top: 1.5px solid rgba(255, 255, 255, 0.96);
   box-shadow:
     0 -18px 50px rgba(15, 23, 42, 0.22),
@@ -1135,18 +1135,18 @@
     inset 0 2px 1px rgba(255, 255, 255, 0.98),
     inset 0 8px 18px rgba(255, 255, 255, 0.28);
   border-radius: 30px 30px 0 0;
-  transition: transform 0.38s cubic-bezier(0.22, 1.12, 0.36, 1);
+  transition: transform 0.34s cubic-bezier(0.22, 1.08, 0.36, 1);
 }
 
 #ctm-sheet.ctm-glass.ctm-dark {
   background: linear-gradient(
     180deg,
-    rgba(24, 32, 48, 0.56) 0%,
-    rgba(15, 23, 42, 0.52) 50%,
-    rgba(10, 15, 28, 0.62) 100%
+    rgba(24, 32, 48, 0.64) 0%,
+    rgba(15, 23, 42, 0.60) 50%,
+    rgba(10, 15, 28, 0.70) 100%
   );
-  -webkit-backdrop-filter: blur(32px) saturate(205%) brightness(1.05);
-  backdrop-filter: blur(32px) saturate(205%) brightness(1.05);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  backdrop-filter: blur(16px) saturate(175%);
   border-top: 1.5px solid rgba(255, 255, 255, 0.36);
   box-shadow:
     0 -20px 56px rgba(0, 0, 0, 0.62),
@@ -1362,18 +1362,16 @@
 }
 
 #ctm-sheet.ctm-glass .ctm-add-task-btn {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.52), rgba(219, 234, 254, 0.30)) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(200%);
-  backdrop-filter: blur(16px) saturate(200%);
-  border: 1.2px solid rgba(255, 255, 255, 0.88) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.68), rgba(219, 234, 254, 0.42)) !important;
+  border: 1.2px solid rgba(255, 255, 255, 0.92) !important;
   box-shadow:
     0 6px 18px rgba(0, 44, 118, 0.10),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98);
   transition: transform 0.30s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 #ctm-sheet.ctm-glass.ctm-dark .ctm-add-task-btn {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.26), rgba(30, 58, 138, 0.18)) !important;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.30), rgba(30, 58, 138, 0.22)) !important;
   border-color: rgba(255, 255, 255, 0.24) !important;
   color: #e0f2fe !important;
   box-shadow:
@@ -1382,21 +1380,17 @@
 }
 
 #ctm-sheet.ctm-glass .ctm-task-note-box {
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.55), rgba(219, 234, 254, 0.30));
-  -webkit-backdrop-filter: blur(12px) saturate(185%);
-  backdrop-filter: blur(12px) saturate(185%);
-  border-color: rgba(255, 255, 255, 0.78);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85);
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.72), rgba(219, 234, 254, 0.45));
+  border-color: rgba(255, 255, 255, 0.86);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.90);
 }
 
 #ctm-sheet.ctm-glass.ctm-dark .ctm-task-note-box {
-  background: linear-gradient(135deg, rgba(30, 58, 138, 0.32), rgba(15, 23, 42, 0.22));
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.38), rgba(15, 23, 42, 0.28));
   border-color: rgba(147, 197, 253, 0.28);
 }
 
 #ctm-sheet.ctm-glass .ctm-remote-banner {
-  -webkit-backdrop-filter: blur(16px) saturate(190%);
-  backdrop-filter: blur(16px) saturate(190%);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45);
 }
 
@@ -1449,9 +1443,7 @@
   width: calc(50% - 4px);
   height: calc(100% - 8px);
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.74), rgba(219, 234, 254, 0.36));
-  -webkit-backdrop-filter: blur(14px) saturate(210%);
-  backdrop-filter: blur(14px) saturate(210%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(219, 234, 254, 0.48));
   border: 1.2px solid rgba(255, 255, 255, 0.96);
   box-shadow:
     0 5px 16px rgba(0, 44, 118, 0.16),
